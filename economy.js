@@ -45,7 +45,7 @@ class EconomyManager {
         if (saved) {
             try {
                 const state = JSON.parse(saved);
-                this.money = state.money || 1000;
+                this.money = typeof state.money === 'number' ? state.money : 1000;
                 
                 if (state.roster && state.roster.length > 0) {
                     this.roster = state.roster.map(cData => {

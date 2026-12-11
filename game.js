@@ -19,7 +19,7 @@ class GameManager {
     initBindings() {
         // Navigation
         document.querySelectorAll('.nav-btn').forEach(btn => {
-            btn.addEventListener('click', (e) => this.switchView(e.target.dataset.view));
+            btn.addEventListener('click', (e) => this.switchView(e.currentTarget.dataset.view));
         });
 
         // Map
@@ -77,6 +77,12 @@ class GameManager {
 
     // --- LAB LOGIC ---
     updateLabView() {
+        // Keep only creatures still in roster, and auto-select the first creature if none selected
+        this.selectedLabCreatures = this.selectedLabCreatures.filter(c => this.economy.roster.includes(c));
+        if (this.selectedLabCreatures.length === 0 && this.economy.roster.length > 0) {
+            this.selectedLabCreatures = [this.economy.roster[0]];
+        }
+
         const list = document.getElementById('creature-list');
         list.innerHTML = '';
         
@@ -180,12 +186,18 @@ class GameManager {
 
     healSelected() {
         if (this.selectedLabCreatures.length !== 1) return;
+        const target = this.selectedLabCreatures[0];
+        const needsHeal = Object.values(target.parts).some(p => p.hp < p.maxHp || p.isSevered);
+        if (!needsHeal) {
+            this.showNotification(`${target.name} is already at full health.`, "info");
+            return;
+        }
         if (!this.economy.spendMoney(50)) {
             this.showNotification("Not enough money to heal ($50 needed)", "danger");
             return;
         }
 
-        this.selectedLabCreatures[0].heal();
+        target.heal();
         this.economy.saveGame();
         this.updateLabView();
         this.showNotification("Creature fully healed!", "success");
@@ -195,8 +207,13 @@ class GameManager {
     generateMatches() {
         const list = document.getElementById('match-list');
         list.innerHTML = '';
+        document.getElementById('betting-interface').classList.add('hidden');
+        this.currentMatch = null;
+        this.currentBetSide = null;
         
         // Generate AI vs AI matches
+        let firstMatch = null;
+        let firstEl = null;
         for(let i=0; i<3; i++) {
             const elements = window.Genetics.ELEMENT_TYPES;
             const el1 = elements[Math.floor(Math.random()*elements.length)];
@@ -204,17 +221,24 @@ class GameManager {
             
             const match = {
                 id: i,
-                f1: new window.Genetics.Creature(`Fighter ${Math.floor(Math.random()*100)}`, true, el1),
-                f2: new window.Genetics.Creature(`Fighter ${Math.floor(Math.random()*100)}`, true, el2),
+                f1: new window.Genetics.Creature(`${el1} Fighter ${Math.floor(Math.random()*90)+10}`, true, el1),
+                f2: new window.Genetics.Creature(`${el2} Fighter ${Math.floor(Math.random()*90)+10}`, true, el2),
                 odds1: (Math.random() * 1.5 + 1.1).toFixed(1),
                 odds2: (Math.random() * 1.5 + 1.1).toFixed(1),
             };
 
             const div = document.createElement('div');
             div.className = 'match-card';
-            div.innerHTML = `<strong>${match.f1.name}</strong> vs <strong>${match.f2.name}</strong>`;
+            div.innerHTML = `<strong>${match.f1.name}</strong><br><span style="color:var(--text-muted);font-size:0.8rem">vs</span><br><strong>${match.f2.name}</strong>`;
             div.addEventListener('click', () => this.selectMatch(match, div));
             list.appendChild(div);
+            if (i === 0) {
+                firstMatch = match;
+                firstEl = div;
+            }
+        }
+        if (firstMatch && firstEl) {
+            this.selectMatch(firstMatch, firstEl);
         }
     }
 
@@ -231,6 +255,15 @@ class GameManager {
         
         this.currentBetSide = null;
         document.querySelectorAll('.bet-btn').forEach(btn => btn.classList.remove('selected'));
+
+        // Preview both fighters on the arena canvas and HUD
+        document.getElementById('fighter-1-name').innerText = match.f1.name;
+        document.getElementById('fighter-2-name').innerText = match.f2.name;
+        document.getElementById('fighter-1-hp').style.width = '100%';
+        document.getElementById('fighter-2-hp').style.width = '100%';
+        document.getElementById('fighter-1-hp').style.backgroundColor = 'var(--success)';
+        document.getElementById('fighter-2-hp').style.backgroundColor = 'var(--success)';
+        this.combatEngine.previewMatch(match.f1, match.f2);
     }
 
     selectBetSide(side) {

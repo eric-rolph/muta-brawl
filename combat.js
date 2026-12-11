@@ -14,12 +14,13 @@ class CombatEngine {
         // Clone fighters for the arena so we don't permadeath roster unless intended
         // Wait, the prompt says "Destructible anatomy: In a fight, body parts can be damaged...".
         // Let's use the actual objects so damage persists, requiring healing!
+        const groundY = this.height - 155;
         
         this.fighters = [
             {
                 creature: fighter1,
-                x: 100,
-                y: this.height - 100, // Ground level roughly
+                x: 120,
+                y: groundY,
                 vx: 0,
                 vy: 0,
                 facingRight: true,
@@ -29,8 +30,8 @@ class CombatEngine {
             },
             {
                 creature: fighter2,
-                x: this.width - 100,
-                y: this.height - 100,
+                x: this.width - 120,
+                y: groundY,
                 vx: 0,
                 vy: 0,
                 facingRight: false,
@@ -48,6 +49,16 @@ class CombatEngine {
         this.isRunning = true;
         this.lastTime = performance.now();
         requestAnimationFrame((t) => this.loop(t));
+    }
+
+    previewMatch(fighter1, fighter2) {
+        if (this.isRunning) return;
+        const groundY = this.height - 155;
+        this.fighters = [
+            { creature: fighter1, x: 140, y: groundY, facingRight: true, state: 'idle' },
+            { creature: fighter2, x: this.width - 140, y: groundY, facingRight: false, state: 'idle' }
+        ];
+        this.draw();
     }
 
     stopMatch() {
@@ -81,9 +92,10 @@ class CombatEngine {
             f.y += f.vy * dt;
             f.x += f.vx * dt;
 
-            // Ground collision
-            if (f.y > this.height - 50) {
-                f.y = this.height - 50;
+            // Ground collision (creature feet rest on floor line at height - 50)
+            const groundY = this.height - 155;
+            if (f.y > groundY) {
+                f.y = groundY;
                 f.vy = 0;
                 // Friction
                 f.vx *= 0.8;
@@ -198,12 +210,16 @@ class CombatEngine {
     }
 
     draw() {
-        // Clear background
-        this.ctx.fillStyle = '#111';
+        // Clear background with subtle arena gradient
+        const grad = this.ctx.createLinearGradient(0, 0, 0, this.height);
+        grad.addColorStop(0, '#141422');
+        grad.addColorStop(0.85, '#111118');
+        grad.addColorStop(1, '#1a1a28');
+        this.ctx.fillStyle = grad;
         this.ctx.fillRect(0, 0, this.width, this.height);
 
         // Draw Arena Grid/Floor
-        this.ctx.strokeStyle = '#333';
+        this.ctx.strokeStyle = 'rgba(0, 255, 204, 0.25)';
         this.ctx.lineWidth = 2;
         this.ctx.beginPath();
         this.ctx.moveTo(0, this.height - 50);

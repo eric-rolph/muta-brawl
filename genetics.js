@@ -38,6 +38,9 @@ class BodyPart {
         
         this.hp = Math.max(1, Math.floor(this.hp));
         this.maxHp = this.hp;
+        this.weight = Math.max(1, Math.round(this.weight));
+        this.damage = this.type === 'Torso' ? 0 : Math.max(1, Math.round(this.damage));
+        this.speed = Math.max(1, Math.round(this.speed));
         this.isSevered = false;
         
         this.color = this.tweakColor(BASE_COLORS[this.element]);
@@ -94,7 +97,10 @@ class Creature {
 
         // Modifiers based on holistic build
         // E.g., Heavy weight reduces effective speed
-        this.effectiveSpeed = Math.max(1, this.speed - (this.weight * 0.1));
+        this.weight = Math.round(this.weight);
+        this.damage = Math.round(this.damage);
+        this.speed = Math.round(this.speed);
+        this.effectiveSpeed = Math.max(1, Math.round((this.speed - (this.weight * 0.1)) * 10) / 10);
     }
 
     heal() {
@@ -113,17 +119,19 @@ class Creature {
             const source = Math.random() > 0.5 ? parent1 : parent2;
             // Deep copy the part to avoid reference issues
             child.parts[type] = JSON.parse(JSON.stringify(source.parts[type]));
+            child.parts[type].isSevered = false;
+            child.parts[type].hp = child.parts[type].maxHp;
             
             // Mutation chance (Good or Bad)
             if (Math.random() < 0.15) {
                 const mutationFactor = Math.random() * 1.0 + 0.5; // 0.5x to 1.5x stats
-                child.parts[type].maxHp = Math.floor(child.parts[type].maxHp * mutationFactor);
+                child.parts[type].maxHp = Math.max(1, Math.floor(child.parts[type].maxHp * mutationFactor));
                 child.parts[type].hp = child.parts[type].maxHp;
-                child.parts[type].damage = Math.floor(child.parts[type].damage * mutationFactor);
-                child.parts[type].speed = Math.floor(child.parts[type].speed * mutationFactor);
+                child.parts[type].damage = type === 'Torso' ? 0 : Math.max(1, Math.floor(child.parts[type].damage * mutationFactor));
+                child.parts[type].speed = Math.max(1, Math.floor(child.parts[type].speed * mutationFactor));
                 
                 // Color mutation
-                child.parts[type].color = '#'+Math.floor(Math.random()*16777215).toString(16);
+                child.parts[type].color = '#' + Math.floor(Math.random() * 16777215).toString(16).padStart(6, '0');
             }
         });
         
@@ -141,6 +149,12 @@ const GeneticsRenderer = {
             ctx.scale(-1, 1);
         }
         ctx.scale(scale, scale);
+
+        // Ground shadow
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+        ctx.beginPath();
+        ctx.ellipse(0, 68, 34, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
 
         // Drawing order: Back Arm/Leg, Tail, Torso, Head, Front Arm/Leg
         
@@ -183,19 +197,29 @@ const GeneticsRenderer = {
         });
 
         // Head
-        drawPart('Head', () => {
+        const headPart = creature.parts['Head'];
+        if (headPart && !headPart.isSevered) {
+            ctx.fillStyle = headPart.color;
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 2;
             ctx.beginPath();
             ctx.arc(5, -35, 20, 0, Math.PI * 2);
-            // Eye
-            ctx.fillStyle = 'white';
             ctx.fill();
             ctx.stroke();
-            
+
+            // Eye sclera
+            ctx.fillStyle = '#ffffff';
             ctx.beginPath();
-            ctx.fillStyle = 'red';
-            ctx.arc(12, -38, 4, 0, Math.PI * 2);
+            ctx.arc(12, -38, 6.5, 0, Math.PI * 2);
             ctx.fill();
-        });
+            ctx.stroke();
+
+            // Pupil
+            ctx.fillStyle = '#ff2244';
+            ctx.beginPath();
+            ctx.arc(14, -38, 3, 0, Math.PI * 2);
+            ctx.fill();
+        }
 
         // Right Leg (Front)
         drawPart('RightLeg', () => {
@@ -209,7 +233,7 @@ const GeneticsRenderer = {
             ctx.roundRect(-5, -5, 18, 50, 8);
             
             // Claw/Fist
-            ctx.moveTo(5, 45);
+            ctx.moveTo(14, 50);
             ctx.arc(4, 50, 10, 0, Math.PI * 2);
         });
 
@@ -217,4 +241,4 @@ const GeneticsRenderer = {
     }
 };
 
-window.Genetics = { Creature, BodyPart, GeneticsRenderer, PART_TYPES };
+window.Genetics = { Creature, BodyPart, GeneticsRenderer, PART_TYPES, ELEMENT_TYPES };
