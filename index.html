@@ -23,6 +23,10 @@
                 <button class="nav-btn active" data-view="lab">Gene Lab</button>
                 <button class="nav-btn" data-view="arena">The Pit</button>
             </nav>
+            <div class="top-utilities">
+                <button id="mute-btn" class="util-btn" type="button" aria-pressed="false" title="Toggle sound effects">🔊 SFX</button>
+                <button id="reset-save-btn" class="util-btn danger-outline" type="button" title="Erase saved progress and start fresh">Reset Save</button>
+            </div>
         </header>
 
         <!-- Views Container -->
@@ -70,6 +74,9 @@
                         <div id="creature-stats">
                             <!-- Stats injected here -->
                         </div>
+                        <div id="creature-lineage">
+                            <!-- Pedigree & mutations injected here -->
+                        </div>
                         <div id="creature-parts">
                             <!-- Parts injected here -->
                         </div>
@@ -85,6 +92,11 @@
                 <h2>The Underground Pit</h2>
                 <div class="arena-layout">
                     <div class="betting-panel glass-panel">
+                        <div id="arena-stats-bar" class="arena-stats-bar">
+                            <span>Matches: <strong id="stat-matches">0</strong></span>
+                            <span>Won: <strong id="stat-bets-won">0</strong></span>
+                            <span>Lost: <strong id="stat-bets-lost">0</strong></span>
+                        </div>
                         <h3>Upcoming Matches</h3>
                         <div id="match-list">
                             <!-- Matches injected here -->
@@ -97,6 +109,10 @@
                             </div>
                             <input type="number" id="bet-amount" value="100" min="10" step="10">
                             <button id="confirm-bet-btn" class="action-btn">Confirm Bet</button>
+                        </div>
+                        <div id="arena-history-panel" class="arena-history-panel">
+                            <h4>Recent Bouts</h4>
+                            <ul id="arena-history-list"></ul>
                         </div>
                     </div>
                     <div class="combat-display glass-panel">
@@ -125,12 +141,25 @@
             </section>
         </main>
         
+        <!-- Reset Save Confirmation Modal -->
+        <div id="reset-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reset-modal-title">
+            <div class="modal-dialog glass-panel">
+                <h3 id="reset-modal-title">Reset Saved Progress?</h3>
+                <p class="modal-desc">This will erase your credits, creature roster, lineage records, and arena history, starting a fresh run.</p>
+                <div class="modal-actions">
+                    <button id="cancel-reset-btn" class="util-btn" type="button">Cancel</button>
+                    <button id="confirm-reset-btn" class="action-btn danger-btn" type="button">Confirm Reset</button>
+                </div>
+            </div>
+        </div>
+
         <!-- Notifications -->
         <div id="notification-container"></div>
     </div>
 
     <!-- Scripts -->
     <script src="genetics.js"></script>
+    <script src="audio.js"></script>
     <script src="economy.js"></script>
     <script src="combat.js"></script>
     <script src="game.js"></script>
