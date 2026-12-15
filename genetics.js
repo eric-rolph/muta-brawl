@@ -3,7 +3,7 @@ const PART_TYPES = ['Head', 'Torso', 'LeftArm', 'RightArm', 'LeftLeg', 'RightLeg
 
 const ELEMENT_TYPES = ['Normal', 'Toxic', 'Volcanic', 'Cybernetic'];
 
-const VALID_ORIGINS = ['starter', 'feral', 'spliced', 'arena'];
+const VALID_ORIGINS = ['starter', 'feral', 'spliced', 'arena', 'grafted'];
 
 const BASE_COLORS = {
     'Normal': '#cda37f',
@@ -24,6 +24,28 @@ function sanitizeColor(color, element) {
         return color;
     }
     return BASE_COLORS[element] || BASE_COLORS.Normal;
+}
+
+// A graft travels with the inherited part, even when its donor leaves the roster.
+// Keep just the donor's identity and the swap, never a nested copy of a creature.
+function sanitizeGraft(graft) {
+    if (!graft || typeof graft.id !== 'string' || typeof graft.name !== 'string') return;
+    const id = graft.id.trim().slice(0, 80);
+    const name = graft.name.trim().slice(0, 60);
+    const { from, generation } = graft;
+    if (!id || !name || !ELEMENT_TYPES.includes(from)) return;
+    if (!Number.isInteger(generation) || generation < 2 || generation > 9999) return;
+    return { id, name, from, generation };
+}
+
+function sanitizeExtraction(run) {
+    if (!run || !['Cash-out', 'Circuit crown', 'Nemesis crown'].includes(run.result)) return;
+    const { result, wins, losses } = run;
+    if (!Number.isInteger(wins) || wins < 1 || wins > 6) return;
+    if ((wins === 6) !== (result !== 'Cash-out')) return;
+    if (losses !== 0 && (losses !== 1 || result === 'Nemesis crown')) return;
+    const tier = wins === 6 && ['Rookie', 'Arcade', 'Brutal'].includes(run.tier) ? run.tier : undefined;
+    return { result, wins, losses, ...(tier ? {tier} : {}) };
 }
 
 class BodyPart {
@@ -89,6 +111,7 @@ class BodyPart {
         copy.isSevered = Boolean(this.isSevered);
         copy.color = this.color;
         copy.mutated = Boolean(this.mutated);
+        if (this.graft) copy.graft = { ...this.graft };
         return copy;
     }
 
@@ -103,7 +126,8 @@ class BodyPart {
             speed: this.speed,
             isSevered: Boolean(this.isSevered),
             color: this.color,
-            mutated: Boolean(this.mutated)
+            mutated: Boolean(this.mutated),
+            ...(this.graft ? { graft: { ...this.graft } } : {})
         };
     }
 
@@ -135,6 +159,8 @@ class BodyPart {
         part.speed = Math.max(1, Math.round(clampNumber(data.speed, 1, 10000, fallback.speed)));
         part.color = sanitizeColor(data.color, element);
         part.mutated = Boolean(data.mutated);
+        const graft = sanitizeGraft(data.graft);
+        if (graft) part.graft = graft;
 
         return part;
     }
@@ -207,6 +233,10 @@ class Creature {
         }
         this.parents = sanitizeLineageEntries(opts.parents, 2);
         this.ancestry = sanitizeLineageEntries(opts.ancestry, 8);
+        if (this.origin === 'grafted' && this.parents.length === 1) {
+            const extraction = sanitizeExtraction(opts.extraction);
+            if (extraction) this.extraction = extraction;
+        }
         this.mutations = sanitizeMutations(opts.mutations);
         this.wins = Math.max(0, Math.floor(clampNumber(opts.wins, 0, 1000000, 0)));
         this.losses = Math.max(0, Math.floor(clampNumber(opts.losses, 0, 1000000, 0)));
@@ -273,6 +303,10 @@ class Creature {
     }
 
     getLineageSummary() {
+        if (this.origin === 'grafted') {
+            const source = this.parents[0] ? 'Grafted from ' + this.parents[0].name : 'Grafted';
+            return `Gen ${this.generation} · ${source}${this.extraction ? ' · ' + this.extraction.result : ''}`;
+        }
         if (this.parents.length === 2) {
             return `Gen ${this.generation} · ${this.parents[0].name} × ${this.parents[1].name}`;
         }
@@ -299,6 +333,7 @@ class Creature {
             name: this.name,
             generation: this.generation,
             origin: this.origin,
+            ...(this.extraction ? { extraction: { ...this.extraction } } : {}),
             parents: this.parents.map(p => ({ id: p.id, name: p.name, generation: p.generation })),
             ancestry: this.ancestry.map(a => ({ id: a.id, name: a.name, generation: a.generation })),
             mutations: this.mutations.map(m => ({ part: m.part, factor: m.factor, kind: m.kind })),
@@ -317,6 +352,7 @@ class Creature {
             id: data.id,
             generation: data.generation,
             origin: data.origin,
+            extraction: data.extraction,
             parents: data.parents,
             ancestry: data.ancestry,
             mutations: data.mutations,

@@ -4,7 +4,7 @@ class SoundEngine {
     constructor(options = {}) {
         const opts = options && typeof options === 'object' ? options : {};
         this.muted = Boolean(opts.muted);
-        this.masterVolume = typeof opts.masterVolume === 'number' ? opts.masterVolume : 0.18;
+        this.masterVolume = typeof opts.masterVolume === 'number' ? opts.masterVolume : 0.132;
         this.audioContextFactory = typeof opts.audioContextFactory === 'function'
             ? opts.audioContextFactory
             : null;
@@ -162,6 +162,9 @@ class SoundEngine {
             const amp = ctx.createGain();
             const peak = Math.max(0.0001, this.masterVolume * gain);
             const output = this.masterGain || ctx.destination;
+            // A buffer can start just before the first scheduled envelope
+            // sample. Initialize the node to the intended noise level.
+            amp.gain.value = peak;
             amp.gain.setValueAtTime(peak, now);
             amp.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
@@ -209,6 +212,25 @@ class SoundEngine {
         return this.playTone({ freq: 720, endFreq: 480, type: 'triangle', duration: 0.055, gain: 0.55 });
     }
 
+    // A ringside bell has several inharmonic modes. The slight beating
+    // between the first two partials is audible through the backing track.
+    bell() {
+        let played = false;
+        for (const [freq, gain, duration] of [
+            [764, .42, 1.46], [771, .21, 1.14], [1577, .22, .83],
+            [2304, .19, .55], [3511, .12, .26], [4492, .05, .19]
+        ]) {
+            if (this.playTone({ freq, gain, duration })) played = true;
+        }
+        this.playTone({ freq: 440, endFreq: 105, type: 'triangle', gain: .7, duration: .085 });
+        return played;
+    }
+
+    turnPage() {
+        this.playTone({ freq: 218, endFreq: 63, type: 'triangle', duration: .106, gain: .56 });
+        this.playTone({ freq: 1200, endFreq: 335, type: 'triangle', duration: .045, delay: .029, gain: .22 });
+    }
+
     // Coin / wager / heal confirmation
     playCoin() {
         const a = this.playTone({ freq: 880, endFreq: 920, type: 'sine', duration: 0.07, delay: 0, gain: 0.6 });
@@ -245,13 +267,18 @@ class SoundEngine {
     // Arena hit / crit impact
     playHit(isCrit = false) {
         if (isCrit) {
-            const sub = this.playTone({ freq: 175, endFreq: 38, type: 'sawtooth', duration: 0.2, gain: 0.95 });
-            const crunch = this.playTone({ freq: 620, endFreq: 140, type: 'square', duration: 0.14, delay: 0.02, gain: 0.65 });
+            const sub = this.playTone({ freq: 145, endFreq: 39, type: 'sine', duration: .32, gain: 1.24 });
+            this.playTone({ freq: 292, endFreq: 72, type: 'triangle', duration: .163, gain: .66 });
+            this.playTone({ freq: 88, endFreq: 54, delay: .055, duration: .19, gain: .53 });
+            const crunch = this.playTone({ freq: 1040, endFreq: 215, type: 'sawtooth', duration: .076, delay: .007, gain: .4 });
             const noise = this.playNoiseBurst({ duration: 0.11, gain: 0.75, highpass: 900 });
             return sub || crunch || noise;
         }
-        const thud = this.playTone({ freq: 155, endFreq: 48, type: 'sine', duration: 0.12, gain: 0.85 });
-        const snap = this.playNoiseBurst({ duration: 0.055, gain: 0.45, highpass: 1200 });
+        // Keep the jab above the 51 Hz kick. A short, higher scrape follows
+        // the initial crack, while heavies still have a sub-bass tail.
+        const thud = this.playTone({ freq: 267, endFreq: 104, type: 'sine', duration: .127, gain: .97 });
+        this.playTone({ freq: 1320, endFreq: 320, type: 'triangle', duration: .062, gain: .54 });
+        const snap = this.playNoiseBurst({ duration: 0.055, gain: 0.59, highpass: 1630 });
         return thud || snap;
     }
 

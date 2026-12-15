@@ -1,168 +1,63 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Muta-Brawl</title>
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a0a0f'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%2300ffcc' stroke-width='4'/%3E%3Cpath d='M22 20c8 8 12 16 20 24M42 20c-8 8-12 16-20 24' stroke='%23ff007f' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
-    <meta name="description" content="Genetic manipulation, breeding, and betting on elemental and biological creatures.">
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="main.css">
+  <meta charset="utf-8">
+  <title>Muta-Brawl • Undercity Circuit</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#171820">
+  <meta name="description" content="Fight through six underground arenas, steal genes from your rivals and build a champion. A single-player arcade brawler.">
+  <link rel="icon" href="assets/mark.svg">
+  <link rel="stylesheet" href="main.css">
+  <link rel="stylesheet" href="garage.css">
+  <link rel="stylesheet" href="guide.css">
+  <link rel="stylesheet" href="theater.css">
 </head>
 <body>
-    <div id="app">
-        <!-- Header -->
-        <header id="top-bar">
-            <h1 class="logo">MUTA-BRAWL</h1>
-            <div class="economy-display">
-                <span class="money-icon">💰</span>
-                <span id="player-money">1000</span>
-            </div>
-            <nav id="main-nav">
-                <button class="nav-btn" data-view="map">Scavenge</button>
-                <button class="nav-btn active" data-view="lab">Gene Lab</button>
-                <button class="nav-btn" data-view="arena">The Pit</button>
-            </nav>
-            <div class="top-utilities">
-                <button id="mute-btn" class="util-btn" type="button" aria-pressed="false" title="Toggle sound effects">🔊 SFX</button>
-                <button id="reset-save-btn" class="util-btn danger-outline" type="button" title="Erase saved progress and start fresh">Reset Save</button>
-            </div>
-        </header>
-
-        <!-- Views Container -->
-        <main id="view-container">
-            <!-- Map View -->
-            <section id="view-map" class="view hidden">
-                <h2>Wasteland Scavenging <span class="view-subtitle">($50 / Expedition)</span></h2>
-                <div class="scavenge-map">
-                    <button class="location-btn" data-loc="toxic-swamp" style="top: 20%; left: 30%;">
-                        <div class="loc-name">Toxic Swamp</div>
-                        <div class="loc-desc">Acidic parts, venom traits</div>
-                    </button>
-                    <button class="location-btn" data-loc="volcanic-crater" style="top: 60%; left: 60%;">
-                        <div class="loc-name">Volcanic Crater</div>
-                        <div class="loc-desc">Obsidian plating, fire traits</div>
-                    </button>
-                    <button class="location-btn" data-loc="abandoned-facility" style="top: 30%; left: 70%;">
-                        <div class="loc-name">Abandoned Facility</div>
-                        <div class="loc-desc">Cybernetic scrap, unstable DNA</div>
-                    </button>
-                </div>
-                <div id="scavenge-results" class="glass-panel hidden">
-                    <h3>Scavenge Results</h3>
-                    <ul id="scavenge-loot-list"></ul>
-                    <button id="close-scavenge-btn" class="action-btn">Collect</button>
-                </div>
-            </section>
-
-            <!-- Gene Lab View -->
-            <section id="view-lab" class="view">
-                <h2>Gene Lab</h2>
-                <div class="lab-layout">
-                    <div class="roster-panel glass-panel">
-                        <h3>Your Roster</h3>
-                        <div id="creature-list">
-                            <!-- Creature cards injected here -->
-                        </div>
-                        <button id="breed-btn" class="action-btn secondary">Breed Selected ($200)</button>
-                    </div>
-                    <div class="details-panel glass-panel">
-                        <h3>Creature Details</h3>
-                        <div id="creature-display">
-                            <canvas id="creature-canvas" width="300" height="300"></canvas>
-                        </div>
-                        <div id="creature-stats">
-                            <!-- Stats injected here -->
-                        </div>
-                        <div id="creature-lineage">
-                            <!-- Pedigree & mutations injected here -->
-                        </div>
-                        <div id="creature-parts">
-                            <!-- Parts injected here -->
-                        </div>
-                        <div class="lab-actions">
-                            <button id="heal-btn" class="action-btn">Heal ($50)</button>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Arena View -->
-            <section id="view-arena" class="view hidden">
-                <h2>The Underground Pit</h2>
-                <div class="arena-layout">
-                    <div class="betting-panel glass-panel">
-                        <div id="arena-stats-bar" class="arena-stats-bar">
-                            <span>Matches: <strong id="stat-matches">0</strong></span>
-                            <span>Won: <strong id="stat-bets-won">0</strong></span>
-                            <span>Lost: <strong id="stat-bets-lost">0</strong></span>
-                        </div>
-                        <h3>Upcoming Matches</h3>
-                        <div id="match-list">
-                            <!-- Matches injected here -->
-                        </div>
-                        <div id="betting-interface" class="hidden">
-                            <h4>Place Your Bet</h4>
-                            <div class="bet-sides">
-                                <button class="bet-btn" data-side="left" id="bet-left-btn">Left (2.0x)</button>
-                                <button class="bet-btn" data-side="right" id="bet-right-btn">Right (1.5x)</button>
-                            </div>
-                            <input type="number" id="bet-amount" value="100" min="10" step="10">
-                            <button id="confirm-bet-btn" class="action-btn">Confirm Bet</button>
-                        </div>
-                        <div id="arena-history-panel" class="arena-history-panel">
-                            <h4>Recent Bouts</h4>
-                            <ul id="arena-history-list"></ul>
-                        </div>
-                    </div>
-                    <div class="combat-display glass-panel">
-                        <div class="combat-hud">
-                            <div class="fighter-hud left">
-                                <div class="fighter-name" id="fighter-1-name">Fighter 1</div>
-                                <div class="hp-bar-container"><div class="hp-bar" id="fighter-1-hp"></div></div>
-                            </div>
-                            <div class="vs">VS</div>
-                            <div class="fighter-hud right">
-                                <div class="fighter-name" id="fighter-2-name">Fighter 2</div>
-                                <div class="hp-bar-container"><div class="hp-bar" id="fighter-2-hp"></div></div>
-                            </div>
-                        </div>
-                        <canvas id="combat-canvas" width="600" height="400"></canvas>
-                        <div id="combat-controls">
-                            <button id="coach-ability-btn" class="action-btn pulse-btn" disabled>Use Coach Ability (Adrenaline)</button>
-                        </div>
-                        <div id="combat-results" class="hidden">
-                            <h3 id="combat-winner-text">Winner!</h3>
-                            <p id="bet-result-text">You won $200</p>
-                            <button id="next-match-btn" class="action-btn">Next Match</button>
-                        </div>
-                    </div>
-                </div>
-            </section>
-        </main>
-        
-        <!-- Reset Save Confirmation Modal -->
-        <div id="reset-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reset-modal-title">
-            <div class="modal-dialog glass-panel">
-                <h3 id="reset-modal-title">Reset Saved Progress?</h3>
-                <p class="modal-desc">This will erase your credits, creature roster, lineage records, and arena history, starting a fresh run.</p>
-                <div class="modal-actions">
-                    <button id="cancel-reset-btn" class="util-btn" type="button">Cancel</button>
-                    <button id="confirm-reset-btn" class="action-btn danger-btn" type="button">Confirm Reset</button>
-                </div>
-            </div>
-        </div>
-
-        <!-- Notifications -->
-        <div id="notification-container"></div>
+  <header>
+    <h1 aria-label="Muta-Brawl"></h1>
+    <nav aria-label="Play modes"></nav>
+    <div class="tools">
+      <button id="wallet" data-act="record" title="Career & credits"></button>
+      <button id="sound" data-act="sound" aria-label="Sound"></button>
+      <button data-act="settings" aria-label="Settings" title="Settings" id="gear"></button>
     </div>
-
-    <!-- Scripts -->
-    <script src="genetics.js"></script>
-    <script src="audio.js"></script>
-    <script src="economy.js"></script>
-    <script src="combat.js"></script>
-    <script src="game.js"></script>
-    <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "acb20b5eb7804b2d9a95aaa282f2f922"}'></script><!-- End Cloudflare Web Analytics -->
+  </header>
+  <main id="stage">
+    <canvas id="world" aria-hidden="true"></canvas>
+    <div id="view"></div>
+  </main>
+  <dialog aria-labelledby="title"></dialog>
+  <div id="notice" role="status"></div>
+  <script src="genetics.js"></script>
+  <script src="audio.js"></script><script src="score.js"></script>
+  <script src="economy.js"></script>
+  <script src="ink-heads.js"></script>
+  <script src="ink-body.js"></script>
+  <script src="lettering.js"></script>
+  <script src="beasts.js"></script>
+  <script src="fusion.js"></script>
+  <script src="echo.js"></script>
+  <script src="duel.js"></script>
+  <script src="circuit.js"></script>
+  <script src="tape.js"></script>
+  <script src="poster.js"></script>
+  <script src="venues.js"></script>
+  <script src="scene.js"></script>
+  <script src="drills.js"></script>
+  <script src="builds.js"></script>
+  <script src="garage.js"></script>
+  <script src="controller.js"></script>
+  <script src="echo-ui.js"></script>
+  <script src="theater.js"></script>
+  <script src="game.js"></script>
+  <!-- Retain the site's analytics on hosted HTTPS pages only. -->
+  <script>
+    if (location.protocol === 'https:' && !['localhost','127.0.0.1','[::1]'].includes(location.hostname)) {
+      const beacon = document.createElement('script');
+      beacon.src='https://static.cloudflareinsights.com/beacon.min.js';
+      beacon.dataset.cfBeacon='{"token":"acb20b5eb7804b2d9a95aaa282f2f922"}';
+      document.body.append(beacon);
+    }
+  </script>
 </body>
 </html>

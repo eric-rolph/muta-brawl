@@ -129,7 +129,8 @@ function buildSavePayload(state) {
         money: sanitizeNonNegativeInt(state.money, DEFAULT_MONEY),
         roster,
         arenaStats: sanitizeArenaStats(state.arenaStats),
-        settings: sanitizeSettings(state.settings)
+        settings: sanitizeSettings(state.settings),
+        circuit: state.circuit
     };
 }
 
@@ -194,7 +195,8 @@ function parseAndValidateState(rawString, geneticsModule, rng = Math.random) {
             money,
             roster,
             arenaStats,
-            settings
+            settings,
+            circuit: parsed.circuit
         },
         valid: versionMatches && moneyValid,
         recovered: !versionMatches || !moneyValid
@@ -212,6 +214,7 @@ class EconomyManager {
         this.roster = [];
         this.arenaStats = createDefaultArenaStats();
         this.settings = createDefaultSettings();
+        this.circuit = undefined;
         this.lastLoadRecovered = false;
 
         if (opts.autoLoad !== false) {
@@ -340,7 +343,8 @@ class EconomyManager {
             money: this.money,
             roster: this.roster,
             arenaStats: this.arenaStats,
-            settings: this.settings
+            settings: this.settings,
+            circuit: this.circuit
         });
         return this._safeSetItem(STORAGE_KEY, serialized);
     }
@@ -363,6 +367,7 @@ class EconomyManager {
             this.roster = result.state.roster;
             this.arenaStats = result.state.arenaStats;
             this.settings = result.state.settings;
+            this.circuit = result.state.circuit;
             this.lastLoadRecovered = result.recovered;
 
             if (this.roster.length === 0) {
@@ -375,6 +380,7 @@ class EconomyManager {
             this.roster = [];
             this.arenaStats = createDefaultArenaStats();
             this.settings = createDefaultSettings();
+            this.circuit = undefined;
             this.lastLoadRecovered = false;
             this.giveStarterCreature();
         }
@@ -389,6 +395,7 @@ class EconomyManager {
         this.roster = [];
         this.arenaStats = createDefaultArenaStats();
         this.settings = createDefaultSettings();
+        this.circuit = undefined;
         this.lastLoadRecovered = false;
         this.giveStarterCreature();
         this.updateUI();

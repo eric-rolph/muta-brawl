@@ -1,0 +1,293 @@
+/* A two-sided fight card. The title and actions stay on screen on either side. */
+dialog.fight-guide[open] {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    width: min(94vw, 880px);
+    padding: clamp(12px, 2.4vh, 24px);
+    gap: clamp(10px, 1.8vh, 18px);
+}
+.fight-guide .modal-head,
+.fight-guide .actions,
+.guide-bar {
+    flex: none;
+    margin: 0;
+}
+.guide-bar,
+.guide-moves dt,
+.guide-keys {
+    display: flex;
+    align-items: center;
+}
+.guide-bar {
+    justify-content: space-between;
+    gap: 12px;
+}
+.guide-bar p {
+    margin: 0;
+    line-height: 1.16;
+    color: var(--paper);
+    font-weight: 800;
+    border-left: 5px solid var(--pink);
+    padding-left: 10px;
+}
+.guide-more {
+    flex: none;
+    color: var(--cyan);
+    padding: 6px;
+    min-height: 36px;
+    min-width: 6.6em;
+    gap: 0.3em;
+}
+.guide-more .icon {
+    width: 1em;
+    stroke-width: 3;
+}
+.guide-body {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    min-height: 0;
+    scrollbar-width: thin;
+    scrollbar-color: var(--cyan) var(--ink);
+}
+.guide-moves:not([hidden]),
+#guide-tips:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
+    margin: 0;
+}
+.guide-moves > div {
+    --cap: var(--paper);
+    display: grid;
+    grid-template-columns: 8.75em 1fr;
+    align-items: center;
+    min-height: clamp(52px, 8.7vh, 68px);
+    padding: 6px 0;
+    border-top: 1px solid var(--line);
+    font-size: 16px;
+}
+.guide-moves .move-echo {
+    --cap: var(--cyan);
+}
+.guide-moves .move-special {
+    --cap: var(--gold);
+}
+.guide-moves dt {
+    margin: 0;
+    gap: 0.72em;
+}
+.guide-moves dt b {
+    font:
+        400 1.18em/1.16 Anton,
+        Impact,
+        sans-serif;
+    transform: skew(-7deg);
+    text-transform: uppercase;
+    color: var(--cap);
+}
+.guide-moves dd {
+    color: var(--muted);
+    line-height: 1.17;
+    margin: 0;
+    text-wrap: pretty;
+}
+.guide-keys {
+    gap: 0.2em;
+}
+.guide-keys,
+.guide-moves .guide-pad {
+    width: 3.75em;
+}
+.guide-moves kbd {
+    color: var(--ink);
+    background: var(--cap);
+    min-width: 1.76em;
+    min-height: 1.88em;
+    font-size: inherit;
+    line-height: 1;
+    border: 0;
+    border-bottom: 3px solid #17182050;
+}
+.guide-pad,
+.pad-active .guide-keys {
+    display: none;
+}
+.pad-active .guide-pad {
+    display: inline-grid;
+    border-radius: 1em;
+}
+#guide-tips p {
+    border-top: 1px solid var(--line);
+    padding: 0.55em 0;
+    font-size: 16px;
+    line-height: 1.24;
+    margin: 0;
+}
+#guide-tips b {
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-right: 0.25em;
+}
+#guide-tips .guide-alt {
+    grid-column: 1 / -1;
+    font-size: 0.88em;
+    color: var(--cyan);
+}
+.fight-guide .actions {
+    padding: clamp(12px, 2.2vh, 24px) 4px 7px;
+    border-top: 2px solid var(--line);
+}
+.fight-guide .action {
+    min-width: 6em;
+}
+@media (max-width: 880px), (max-height: 540px) {
+    .guide-moves > div {
+        font-size: 15px;
+        grid-template-columns: 8.45em 1fr;
+    }
+    .guide-moves:not([hidden]),
+    #guide-tips:not([hidden]) {
+        column-gap: 14px;
+    }
+    #guide-tips p {
+        font-size: 15px;
+        padding: 0.4em 0;
+    }
+}
+@media (max-width: 719px) {
+    .guide-moves:not([hidden]),
+    #guide-tips:not([hidden]) {
+        grid-template-columns: 1fr;
+    }
+    .guide-moves > div {
+        min-height: clamp(40px, 6.2vh, 52px);
+        padding: 4px 0;
+    }
+}
+/* Touch players use the labels printed on the fighting controls. */
+@media (pointer: coarse) {
+    .guide-keys {
+        display: none;
+    }
+    html:not(.pad-active) .guide-moves > div {
+        grid-template-columns: 5.35em 1fr;
+    }
+    html:not(.pad-active) .guide-moves dt b {
+        font-size: 1.06em;
+        background: var(--cap);
+        color: var(--ink);
+        padding: 0.28em 0.52em;
+    }
+    .guide-more {
+        min-height: 44px;
+    }
+}
+@media (max-width: 540px), (max-height: 490px) {
+    dialog.fight-guide[open] {
+        gap: 5px;
+        padding: 10px;
+    }
+    .guide-bar {
+        font-size: 15px;
+        gap: 4px;
+    }
+    .guide-bar p {
+        padding-left: 7px;
+    }
+    .fight-guide .actions {
+        gap: 8px;
+        padding-top: 9px;
+    }
+    .fight-guide .actions .outline {
+        font-size: 15px;
+        padding: 0.4em 0.58em;
+        min-height: 42px;
+    }
+    .fight-guide .actions .action {
+        font-size: 19px;
+        min-width: 4.7em;
+        padding: 0.54em 0.68em;
+    }
+    #guide-tips p {
+        font-size: 14px;
+        line-height: 1.18;
+    }
+}
+@media (max-height: 490px), (max-width: 400px) and (max-height: 675px) {
+    #guide-tips p {
+        padding: 0.2em 0;
+    }
+}
+@media (max-width: 340px) {
+    .fight-guide .actions .outline {
+        padding-inline: 0.3em;
+    }
+    .guide-moves > div {
+        min-height: 36px;
+        padding-block: 2px;
+    }
+}
+@media (max-height: 490px) {
+    .fight-guide .modal-head h2 {
+        font-size: 21px;
+    }
+    .fight-guide .modal-head {
+        padding-block: 2px;
+    }
+    .guide-more {
+        min-height: 32px;
+    }
+    .guide-moves > div {
+        font-size: 14px;
+        min-height: 36px;
+        padding: 4px 0;
+    }
+    .fight-guide .actions {
+        padding-top: 5px;
+    }
+}
+@media (pointer: coarse) {
+    html:not(.pad-active) .guide-alt {
+        display: none;
+    }
+}
+/* Keep the entire move card in sight on an older landscape phone. */
+@media (min-width: 530px) and (max-height: 490px) {
+    .guide-moves:not([hidden]),
+    #guide-tips:not([hidden]) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .guide-moves > div {
+        padding: 3px 0;
+    }
+    .guide-moves dd {
+        text-wrap: balance;
+    }
+    #guide-tips p {
+        font-size: 13px;
+        padding: 0.32em 0.2em;
+    }
+}
+@media (min-width: 530px) and (max-height: 350px) {
+    dialog.fight-guide[open] {
+        padding-block: 5px;
+        gap: 3px;
+        max-height: 96dvh;
+    }
+    .guide-moves > div {
+        font-size: 13px;
+        min-height: 32px;
+        padding: 2px 0;
+    }
+    .fight-guide .actions {
+        padding-block: 4px;
+    }
+}
+.guide-body {
+    background:
+        linear-gradient(var(--ink) 24%, transparent) top / 100% 26px no-repeat local,
+        linear-gradient(transparent, var(--ink) 76%) bottom / 100% 26px no-repeat local,
+        linear-gradient(#07070b, transparent) top / 100% 12px no-repeat scroll,
+        linear-gradient(transparent, #07070b) bottom / 100% 12px no-repeat scroll;
+}

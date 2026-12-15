@@ -133,6 +133,24 @@ describe('Audio: Procedural Web Audio SoundEngine', () => {
         assert.ok(mockCtx._stats().oscillatorCount >= 4);
     });
 
+    it('sets the noise amplitude before scheduling a delayed envelope', () => {
+        const ctx = createMockAudioContext('running');
+        const engine = new SoundEngine({ masterVolume: 0.14, audioContextFactory: () => ctx });
+        engine.ensureContext();
+        // Scheduling a gain in the future leaves its current value unchanged.
+        const makeGain = ctx.createGain;
+        let initial;
+        ctx.createGain = () => {
+            const node = makeGain();
+            node.gain.setValueAtTime = function (value, when) {
+                initial = [this.value, value, when];
+            };
+            return node;
+        };
+        assert.equal(engine.playNoiseBurst({ delay: 0.1, gain: 0.5 }), true);
+        assert.deepEqual(initial, [0.07, 0.07, 0.1]);
+    });
+
     it('plays all procedural SFX cleanly and respects mute toggle', () => {
         const mockCtx = createMockAudioContext();
         const engine = new SoundEngine({
@@ -141,6 +159,8 @@ describe('Audio: Procedural Web Audio SoundEngine', () => {
 
         assert.equal(engine.playClick(), true);
         assert.equal(engine.playCoin(), true);
+        assert.equal(engine.bell(), true);
+        engine.turnPage();
         assert.equal(engine.playMutation(), true);
         assert.equal(engine.playHit(false), true);
         assert.equal(engine.playHit(true), true);
@@ -154,6 +174,7 @@ describe('Audio: Procedural Web Audio SoundEngine', () => {
 
         assert.equal(engine.toggleMute(), true);
         assert.equal(engine.playHit(true), false);
+        assert.equal(engine.bell(), false);
         assert.equal(mockCtx._stats().oscillatorCount, beforeMute);
     });
 

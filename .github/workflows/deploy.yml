@@ -33,12 +33,15 @@ jobs:
 
       - name: Syntax Check JS Files
         run: |
-          for file in *.js tests/*.test.js; do
+          for file in *.js scripts/*.js tests/*.test.js; do
             node --check "$file"
           done
 
       - name: Run Unit Tests
         run: node --test tests/*.test.js
+
+      - name: Verify standalone packaging
+        run: node scripts/standalone.js "$RUNNER_TEMP/Muta-Brawl.html"
 
   deploy:
     needs: test
@@ -56,7 +59,7 @@ jobs:
         run: |
           rm -rf dist
           mkdir -p dist
-          cp index.html main.css audio.js combat.js economy.js game.js genetics.js dist/
+          cp index.html main.css garage.css guide.css theater.css *.js dist/
           cp -r assets dist/assets
 
       - name: Deploy to Cloudflare Pages
