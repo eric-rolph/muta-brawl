@@ -579,15 +579,17 @@ function createRing(world, { replay = false } = {}) {
     // Each hit opens with a white contact frame. The black edge and warm
     // core then separate into dry slashes and little droplets of ink.
     function strikeInk(x, y, e, t) {
-        const size = high * (e.heavy ? 0.4 : 0.267);
+        const size = high * (e.type === 'wall' ? 0.54 : e.heavy ? 0.4 : 0.267);
         const guard = e.type === 'parry' || e.type === 'block';
-        const accent = guard ? '#39d3ce' : '#f04322';
-        const light = guard ? '#b6fff2' : '#ffcf32';
+        const accent = guard ? '#39d3ce' : e.chase ? '#158f9b' : '#f04322';
+        const light = guard ? '#b6fff2' : e.chase ? '#68fff1' : '#ffcf32';
         const ink = '#171820';
         const k = 1 - (1 - t) ** 3;
         ctx.save();
         ctx.translate(x, y);
         ctx.scale(size, size);
+        if (e.type === 'wall') ctx.scale(0.65, 1.28);
+        else if (e.chase) ctx.scale(1, 1.43);
         ctx.rotate(e.seed);
         ctx.globalAlpha = Math.min(1, (1 - t) * 1.9);
         for (let j = 0; j < 14; j++) {
@@ -651,6 +653,11 @@ function createRing(world, { replay = false } = {}) {
         ctx.restore();
     }
     function event(e) {
+        if (e.type === 'chase' || e.type === 'wall') {
+            if (e.type === 'wall') shake = 6;
+            fx.push({ ...e, life: 0, seed: 1.23 });
+            return;
+        }
         if (e.type === 'windup') {
             fx = fx.filter((old) => !['parry', 'block', 'evade', 'hazardMiss'].includes(old.type));
             return;
@@ -767,6 +774,75 @@ function createRing(world, { replay = false } = {}) {
         ctx.restore();
     }
 
+    // A dry brush trail, with the longest streaks crossing the launch point.
+    // Leave the dust there when the hunter brakes or cancels into a swing.
+    function chaseTrail(e, f, px) {
+        const t = e.life / 0.36;
+        if (t >= 1) return;
+        const dir = f.facingRight ? 1 : -1;
+        const from = px(e.x);
+        const x = px(f.x);
+        skid(from, high * 0.78, -dir, t);
+        ctx.save();
+        ctx.translate(from, floor);
+        ctx.scale(dir * high, high);
+        ctx.globalAlpha = 1 - t * t;
+        for (let j = 0; j < 6; j++) {
+            const a = -0.04 - t * (0.13 + j * 0.063);
+            const b = -0.03 - t * (0.06 + 0.12 * Math.sin(j * 7) ** 2);
+            const r = (0.03 + j * 0.005) * Math.sin(Math.PI * t);
+            ctx.beginPath();
+            ctx.ellipse(a, b, r * 1.5, r, 0.39, 0, Math.PI * 2);
+            ctx.fillStyle = j % 2 ? '#fff1cc' : '#e5bb86';
+            ctx.fill();
+            ctx.lineWidth = 0.009;
+            ctx.strokeStyle = '#171820';
+            ctx.stroke();
+        }
+        ctx.translate(((x - from) * dir) / high, 0);
+        const length = Math.min(1.7, 1.03 + Math.abs(x - from) / high);
+        for (let j = 0; j < 12; j++) {
+            const reach = length * (0.67 + 0.31 * Math.sin(j * 11 + t * 6) ** 2);
+            const y = -0.08 - j * 0.055;
+            const dy = (0.012 + (j % 3) * 0.01) * (1 - t * t);
+            poly(ctx, j % 3 ? '#171820' : '#127a8d', 0.13, y - dy, -reach, y + 0.034, 0.06, y + dy);
+            poly(ctx, j % 3 ? '#65eadd' : '#fff5ce', 0.1, y, -reach * 0.91, y + 0.033, 0.04, y + dy * 0.8);
+        }
+        ctx.restore();
+    }
+
+    function wallImpact(e, x, y, unit, reduced) {
+        const t = e.life / 0.54;
+        if (t >= 1) return;
+        const edge = x + e.side * high * 0.33;
+        if (!reduced && t < 0.56) {
+            strikeInk(edge, y, e, t / 0.56);
+            ctx.save();
+            ctx.translate(edge, y);
+            ctx.scale(e.side * high, high);
+            ctx.globalAlpha = 1 - t / 0.56;
+            // A split, nearly vertical edge reads even on stages with no literal wall.
+            for (const side of [1, -1]) {
+                ctx.scale(1, side);
+                const height = 0.38 + t * 0.46;
+                poly(ctx, '#171820', -0.04, 0, 0.09, height, 0.09, 0.29, 0.15, height, 0.07, 0);
+                poly(ctx, '#fff09b', 0, 0, 0.09, height, 0.05, 0);
+            }
+            ctx.restore();
+        }
+        const size = 23 * unit;
+        const label = 'REBOUND!' + (e.damage ? ' −' + e.damage : '');
+        ctx.save();
+        ctx.font = size + 'px Anton, Impact, sans-serif';
+        const margin = ctx.measureText(label).width / 2 + 0.42 * size;
+        const tx = Math.min(w - margin, Math.max(margin, x + e.side * high * 0.49));
+        const ty = floor - high * 0.94;
+        ctx.globalAlpha = Math.min(1, (1 - t) * 4);
+        stamp(tx, ty, label, '#ffe578', size);
+        if (e.absorbed) shieldAmount(tx, ty + size, -e.absorbed, unit);
+        ctx.restore();
+    }
+
     function battle(venue, duel, reduced, dt, after) {
         if (!start(venue, true, reduced, dt)) return;
         const fighters = duel.fighters;
@@ -798,14 +874,17 @@ function createRing(world, { replay = false } = {}) {
             const x = px(f.x);
             ground(x, floor, high);
             if (!reduced && f.state === 'dodge') skid(x, high, -Math.sign(f.dash), f.progress);
-            else if (!reduced && f.state === 'hurt' && Math.abs(f.vx) > 80)
+            else if (!reduced && f.state === 'hurt' && Math.abs(f.vx) > 80 && (duel.rules < 4 || !f.y))
                 skid(x, high, -Math.sign(f.vx), f.progress);
             else if (!reduced && f.state === 'strike' && f.heavy && f.progress < 0.62)
                 skid(x, high * 0.78, f.facingRight ? -1 : 1, f.progress / 0.62);
         }
         if (echo?.warning) allyLane(echo.warning, px, unit, reduced);
         const cues = [];
-        for (const e of fx) if (e.type === 'finale') finaleImpact(e, px, unit, reduced, false);
+        for (const e of fx) {
+            if (e.type === 'finale') finaleImpact(e, px, unit, reduced, false);
+            if (e.type === 'chase' && !reduced) chaseTrail(e, fighters[e.source], px);
+        }
         if (echo?.ghost) drawEcho(echo, fighters, px, reduced);
         if (duel.hazard) warning(duel.hazard, px, fighters[0], unit, reduced);
         for (const f of [...fighters].sort((a, b) => Number(!a.attack) - Number(!b.attack)).reverse()) {
@@ -831,6 +910,12 @@ function createRing(world, { replay = false } = {}) {
                 progress: after ? Math.min(1, after * 2.5) : f.progress,
                 heavy: f.heavy,
                 move: f.move,
+                chase: f.attack?.chase,
+                read: f.attack?.read,
+                flight: duel.rules >= 4 && f.state === 'hurt'
+                    ? Math.min(1, -f.y / 15 + Math.max(0, -f.vy / 1000)) : 0,
+                fall: f.vy / 440,
+                rebound: (front * f.vx) / 460,
                 reduce: reduced,
                 distance: Math.abs(fighters[0].x - fighters[1].x) * scale,
             });
@@ -899,11 +984,29 @@ function createRing(world, { replay = false } = {}) {
             else poly(ctx, side, -32, 0, -25, -2, 29, -2, 12, 0, 0, 7, -11, 0);
             ctx.restore();
             cues.push(() => {
-                if (f.state === 'windup' && f.attack?.reversal) {
+                if (f.state === 'windup' && f.attack?.grudge) {
+                    const trait = Duel.trait(duel.grudge, f.genes[duel.grudge]).name;
+                    attackStrip(160, trait.toUpperCase() + '!', '#ffe8ae', '#ff5b37');
+                } else if (f.state === 'windup' && f.attack?.read) {
+                    const palm = f.attack.read === 'parry';
+                    attackStrip(141, palm ? 'PALMS · DODGE!' : 'SWEEP · PARRY!', '#ffeef4', '#ff4782');
+                } else if (f.state === 'windup' && f.attack?.fang) {
+                    attackStrip(100, 'LASH!', '#f2ffbd', '#b7f53a');
+                } else if (f.index === 1 && duel.escapeReady) {
+                    const tell = duel.canChase ? 'ESCAPE READY' : 'ESCAPE  −' + Duel.escapeCost;
+                    stamp(tellX, up, tell, '#ffb6b0', 21 * unit);
+                } else if (f.index === 1 && duel.chaseRead && (duel.canChase ||
+                    fighters[0].state === 'chase' || (fighters[0].state === 'windup' && fighters[0].attack?.chase))) {
+                    const threat = duel.chaseResponse === 'parry' ? 'PARRIES ' : 'DODGES ';
+                    stamp(tellX, up, threat + duel.chaseRead.toUpperCase(), '#ffbb89', 19 * unit);
+                } else if (f.state === 'windup' && f.attack?.chase) {
+                    attackStrip(110, f.move === 'jab' ? 'UPPERCUT!' : 'SPIKE!', '#70ffe5', '#70ffe5');
+                } else if (f.state === 'windup' && f.attack?.reversal) {
                     attackStrip(133, '↶ ' + f.move.toUpperCase() + '!', '#ffafb9', '#ff527a');
                 } else if (f.intent) stamp(tellX, up, 'RIVAL ' + f.intent, '#ffda49', 20 * unit);
                 else if (f.reading || (f.openFor > 0 && f.parry))
                     stamp(tellX, up, 'RIVAL PARRY', '#ffda49', 20 * unit);
+                else if (f.openFor > 0 && f.invincible) stamp(tellX, up, 'SLIP!', '#ffda49', 20 * unit);
                 else if (f.openFor > 0 && !f.buff) stamp(x, up, 'OPEN!', '#51f3ef', 23 * unit);
                 else if (power) {
                     attackStrip(103, f.move === 'special' ? 'SPECIAL!' : 'HEAVY!', '#ffcf32', '#ff5642');
@@ -913,7 +1016,10 @@ function createRing(world, { replay = false } = {}) {
             });
             if (f.poison > 0 || f.burn > 0) affliction(f, x, y, reduced);
         }
-        for (const e of fx) if (e.type === 'finale') finaleImpact(e, px, unit, reduced, true);
+        for (const e of fx) {
+            if (e.type === 'finale') finaleImpact(e, px, unit, reduced, true);
+            if (e.type === 'wall') wallImpact(e, px(e.x), floor + e.y * scale, unit, reduced);
+        }
         if (!reduced && after > 0 && after < 0.42) {
             ctx.save();
             const p = after / 0.42;
@@ -928,7 +1034,7 @@ function createRing(world, { replay = false } = {}) {
         }
         for (const e of fx) {
             e.life += dt;
-            if (e.type === 'finale') continue;
+            if (e.type === 'finale' || e.type === 'chase' || e.type === 'wall') continue;
             const t = e.life,
                 x = px(e.x),
                 y = floor + e.y * scale;

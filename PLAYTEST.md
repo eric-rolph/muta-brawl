@@ -11,6 +11,27 @@ Judge the game as a short, single-player arcade fighter. A verdict should explai
 5. Report the build, platform, controls, sessions, clear failures, score out of ten, reasoning and proposed fixes. A score should describe the experience. Passing this list carries no points.
 6. After fixes, try the original sequence again and play a fresh run. Invite a second reviewer who has not seen the first verdict. Feed their findings back into the next review.
 
+## Chase and Grudge review
+
+The current mechanics review is independent of the earlier art and Echo scores. One AI critic ran successive builds in offline Chrome using scripted controls and inspected the recordings and UI. The results below are judgments of a short arcade game. They do not represent a panel of human players. See [the brawler study](BRAWL-LAB.md) for the full balance tables and commands.
+
+| Build | Score out of 10 | What the critic observed and what changed |
+| --- | ---: | --- |
+| First playable | 7.5 | Holding Heavy, tapping Dodge, then jabbing cleared all six fights without a graft, a guard, an Echo or a special. Added distinct responses to repeats. Put the Grudge on the poster and gave the stolen part a role in its opening exchange. |
+| Rival counters | 8.0 | Alternating the punches beat every simple prediction. Added paid Escape, the empty dash bait and two different responses to walking clear of danger. |
+| Escape | 8.3 | All twelve late dodges in one Chrome run started outside the marked lane. Restricted the higher reward to a dodge from danger, added a bait drill and corrected overlapping hints. |
+| Risk and timing | 8.5 | Two successive Vipers fought almost identically. Guaranteed all five styles on the elite path, prevented consecutive repeats across paths, and made the two opening arm offers distinct. |
+| Elite draw | 8.6 | The route offered real choices. A player who could reliably read the tells could still omit the build layer. Added a one-time answer to a repeated defense, let fusion and Echo activations clear the pattern, and offered practice at the exact missed response. |
+| Defensive habits | 8.7 | The reviewer changed a failed attack into 30 damage with a wall bounce and recovered two missed defenses. Added a visible confirmation when a pending read is broken and separate practice feedback for the correction. |
+| Final retest | 8.7 | The critic verified both changes, including a deliberately incorrect retry, without changing the career. Their remaining reservation was the reliability of a practiced routine on Arcade. They recommended keeping the current set of mechanics. |
+
+### Run the checks
+
+- In Practice, play **Chase the launch**, then **Bait an Escape**. Intentionally punch too early, then try again. A Heavy pressed during the gold guard must not count as waiting, even if it lands late.
+- Use `python scripts/grudge.py Muta-Brawl.html` to play a real six-fight run through Chrome. It verifies the opening parry, clean Heavy follow-up, reward, reloads, title and both replays. A second run deliberately loses, takes the proposed branch, counters the same attack and checks the goal and original save.
+- Try a right-arm Grudge and miss the parry. A later Chase heavy alone should never pay the bonus. On a win, the draft should explain the miss. On a loss, try the suggested correction if present. An input must work on a disposable copy of the fight before the button appears.
+- The release checks covered 270 passing Node tests, 64 illustrated parts, 4,704 poses, offline and local HTTP startup, a circuit and two title defenses, a saved crown replay, gamepad and touch emulation, and the 15 HP loss that becomes a 38 HP win after rewind. A separate 300-fight test of counter suggestions produced 121 offers. Every suggested tap worked on its recorded frame. These checks do not measure reaction time on physical controllers or phone hardware.
+
 ## India ink review
 
 The two Echo 24 ratings below apply to the previous presentation. The illustrated edition keeps its combat rules. A separate AI reviewer tested visual direction, sound, fight feedback and small-screen usability in offline Chrome. After the sixth pass, a second AI critic reviewed the game without seeing the first score. Their scores cover presentation and combat feel. The second critic excluded audio and full-run balance.

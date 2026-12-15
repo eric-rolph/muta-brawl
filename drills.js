@@ -11,6 +11,22 @@
             takeaway: 'A heavy after two jabs starts faster, hits harder and breaks a held guard.',
         },
         {
+            id: 'chase',
+            title: 'Chase the launch',
+            goal: 'Chase a heavy hit for 25 meter and strike again.',
+            keys: 'K Space J/K',
+            takeaway:
+                'Tap Dodge as a clean heavy lands to spend 25 meter. During the chase, tap Jab to stay close and gain 10 meter, or tap Heavy to drive your rival into a nearby wall.',
+        },
+        {
+            id: 'escape',
+            title: 'Bait an Escape',
+            goal: 'Chase without punching. Land Heavy at OPEN.',
+            keys: 'K Space … K',
+            takeaway:
+                'Your Chase cost 25 meter. Their Escape cost 60. Let the dash finish without a punch, then strike when the guard drops. You can also save your meter by skipping Chase.',
+        },
+        {
             id: 'echo',
             title: 'Fight alongside yourself',
             goal: 'Call an Echo and hit the marked rival.',
@@ -157,6 +173,20 @@
         let walked = false,
             dodged = false,
             punish = false;
+        const escape = id === 'escape';
+        if (id === 'chase' || escape) armLaunch();
+
+        function armLaunch() {
+            stage = 0;
+            punish = false;
+            you.meter = 25;
+            if (escape) {
+                // Teach the parry first, even when training at a dodge venue.
+                duel.style = 'Sentinel';
+                duel.chaseRead = 'jab';
+                rival.meter = 60;
+            }
+        }
         const session = {
             onEvent,
             tick,
@@ -187,6 +217,7 @@
             attempts++;
             timer = 2.1;
             powered = crossing = baited = false;
+            if (id === 'chase' || escape) armLaunch();
             if (id === 'super') {
                 stage = 0;
                 you.meter = 76;
@@ -201,6 +232,47 @@
             const hit = e.type === 'hit' || e.type === 'break';
             if (e.type === 'finish') {
                 session.done = true;
+                return;
+            }
+            if (escape && stage === 2 && !ours && e.type === 'escape') {
+                stage = 3;
+                feedbackTime = 0;
+                return;
+            }
+            if (escape && stage === 3) {
+                if (!ours && e.type === 'parry') {
+                    reset('Caught! Let the dash end without a punch.');
+                } else if (ours && e.type === 'windup') {
+                    // A normal Heavy started into the gold guard can land after
+                    // it expires. Require the player to wait before pressing.
+                    punish = !e.chase && e.move === 'heavy' && !rival.parry && rival.openFor >= e.duration;
+                } else if (ours && (hit || e.type === 'block' || e.type === 'whiff')) {
+                    if (punish && e.type === 'hit' && e.move === 'heavy' && !e.armored)
+                        pass('Escape baited! You spent 25 meter. They spent 60.');
+                    else reset('Wait for OPEN, then tap Heavy (K).');
+                }
+                return;
+            }
+            if (id === 'chase' || escape) {
+                if (!ours) return;
+                if (e.type === 'chase') {
+                    stage = 2;
+                    feedbackTime = 0;
+                } else if (!escape && stage === 2 && e.chase && hit && !e.armored) {
+                    if (e.move === 'jab') pass('Jab landed! Stay close and gain 10 meter.');
+                    if (e.move === 'heavy') pass('Heavy landed! A nearby wall adds a bounce.');
+                } else if (e.type === 'windup' && e.move === 'heavy') {
+                    feedbackTime = 0;
+                } else if (e.type === 'hit' && e.move === 'heavy' && !e.armored && !e.chase) {
+                    stage = 1;
+                    feedbackTime = 0;
+                } else if (e.type === 'dodge') {
+                    reset('Tap Dodge (Space) just as Heavy lands.');
+                } else if (e.type === 'whiff') {
+                    reset('Out of range. Let go to close in, then tap Heavy (K).');
+                } else if (hit || e.type === 'block') {
+                    reset('Start with a clean Heavy (K) hit.');
+                }
                 return;
             }
             if (id === 'echo') {
@@ -316,6 +388,15 @@
             // Keep mistakes cheap. The clock still limits a lesson to one bout.
             for (const f of duel.fighters) if (f.hp < f.maxHp * 0.4) f.hp = f.maxHp;
             if (id === 'combo') return;
+            if (id === 'chase' || escape) {
+                if (stage === 1 && !duel.canChase && !duel.hitstop)
+                    reset('Missed the launch. Tap Dodge (Space) on impact.');
+                if (stage === 2 && you.state !== 'chase' && !you.attack?.chase)
+                    reset('Release, then tap Jab (J) or Heavy (K) during Chase.');
+                if (escape && stage === 3 && !rival.openFor)
+                    reset('Opening missed. Tap Heavy (K) as soon as OPEN appears.');
+                return;
+            }
             if (id === 'echo') {
                 const { spent, ghost, mark } = duel.echo;
                 if (spent && !ghost && !mark) {
@@ -370,6 +451,31 @@
 
         function hint() {
             if (feedbackTime > 0) return feedback;
+            if (escape && stage === 3) {
+                if (rival.parry) return 'Wait for the gold guard to drop.';
+                if (you.state === 'windup') return 'Watch for the hit.';
+                return '3 / 3 · OPEN! Tap Heavy (K) now.';
+            }
+            if (id === 'chase' || escape) {
+                if (stage === 2 || duel.pendingChase) {
+                    const punch = you.attack?.chase ? you.move : duel.buffer?.key;
+                    if (escape)
+                        return punch === 'jab' || punch === 'heavy'
+                            ? 'Tap Guard (L) to cancel your punch!'
+                            : 'Let go. Wait for OPEN before punching.';
+                    if (punch === 'jab') return 'Jab · Stay close and gain 10 meter.';
+                    if (punch === 'heavy') return 'Heavy · Bounce them off a nearby wall.';
+                    return '3 / 3 · Tap Jab (J) or Heavy (K) now!';
+                }
+                if (duel.canChase)
+                    return escape
+                        ? '2 / 3 · Tap Dodge (Space) for 25. No punch!'
+                        : '2 / 3 · Tap Dodge (Space) now! · 25 meter';
+                if (you.state === 'windup' && you.move === 'heavy')
+                    return 'Release Heavy. Tap Dodge (Space) on impact.';
+                if (escape) return '1 / 3 · Tap Heavy (K). They have 60 for Escape.';
+                return '1 / 3 · Tap Heavy (K). Chase costs 25 meter.';
+            }
             if (id === 'echo') {
                 const { record, mark, spent } = duel.echo;
                 if (mark) return 'Marked! Hit with Jab (J) now!';

@@ -16,7 +16,7 @@ class FightTape {
             t.venue >= 1 &&
             t.venue <= 6 &&
             t.options &&
-            (t.options.rules === undefined || [1, 2, 3].includes(t.options.rules)) &&
+            (t.options.rules === undefined || [1, 2, 3, 4].includes(t.options.rules)) &&
             (t.options.echo === undefined ||
                 (t.type === 'circuit' &&
                     ['Normal', 'Toxic', 'Volcanic', 'Cybernetic'].includes(t.options.echo) &&
@@ -170,6 +170,78 @@ class FightTape {
         if (duel.echo) duel.echo.donor = body.fromData(t.options.donor);
         return { reader, duel };
     }
+    // Use the same test for the practice report and the suggested input.
+    static corrected(turn, e, duel) {
+        if (turn.kind === 'escape') {
+            if (e.type === 'escape' && !['jab', 'heavy'].includes(duel.buffer?.key)) return 'Escape baited';
+        } else if (turn.kind === 'switch') {
+            if (e.type === 'hit' && !e.source && e.chase && e.move === turn.key && !e.armored)
+                return 'Chase ' + turn.key + ' landed';
+        } else if (turn.kind === 'grudge') {
+            if (e.grudge && duel.grudgeReady && (e.type === 'parry' || e.type === 'evade'))
+                return 'Stolen move countered';
+        } else if (turn.kind === 'parry' && e.read === 'parry' && e.type === 'evade') return 'Twin palms dodged';
+        else if (turn.kind === 'evade' && e.read === 'evade' && e.type === 'parry') return 'Sweep parried';
+        return '';
+    }
+
+    // Pin a specific missed response in a loss. Record only a frame on which
+    // the suggested tap is available. A replay keeps its original buttons,
+    // cooldowns and hitstop, so a fixed offset from the hit is unreliable.
+    static missedTurn(t) {
+        if (!FightTape.spar(t) || !(t.options.rules >= 4)) return null;
+        let missed = null, offer = null, attacking = false;
+        const { reader, duel } = FightTape.playback(t, (e) => {
+            if (e.type === 'windup') {
+                attacking = !!e.chase;
+                if (!attacking) offer = null;
+            }
+            if (!offer) return;
+            const caught = attacking && ((e.type === 'parry' && e.source === 1) ||
+                (e.type === 'evade' && e.source === 0));
+            const hit = e.source === 1 && (e.type === 'hit' || e.type === 'break') && (e.read || e.grudge);
+            if (caught || hit) missed = offer;
+            if (caught || hit || e.type === 'whiff' || e.type === 'hit' || e.type === 'block') offer = null;
+        });
+        const [hero, rival] = duel.fighters;
+        while (reader.tick < t.frames && duel.winner === null) {
+            reader.step(duel, null, true);
+            if (duel.hitstop || reader.tick >= t.frames) continue;
+            const tick = reader.tick;
+            if (hero.state === 'chase' && duel.chaseRead && hero.progress < 0.55) {
+                const bait = !!duel.escapeReady;
+                const key = bait ? 'guard' : duel.chaseRead === 'jab' ? 'heavy' : 'jab';
+                if (!duel.buttons[key])
+                    offer = { tick, key, kind: bait ? 'escape' : 'switch', label: bait ? 'Bait Escape' : 'Switch punches' };
+            }
+            const attack = rival.attack;
+            if (rival.state !== 'windup' || !(attack?.read || attack?.grudge) ||
+                rival.duration - rival.age > 0.12 || offer ||
+                !['run', 'idle', 'guard'].includes(hero.state)) continue;
+            const dodge = attack.read === 'parry' || (attack.grudge && duel.grudge.endsWith('Leg'));
+            const key = dodge ? 'dodge' : 'guard';
+            if (duel.buttons[key] || (dodge ? hero.dodgeCooldown : hero.guardCooldown || hero.state === 'guard'))
+                continue;
+            offer = { tick, key, kind: attack.grudge ? 'grudge' : attack.read, label: attack.grudge ? 'Counter the graft' : dodge ? 'Dodge the palms' : 'Parry the sweep' };
+        }
+        if (duel.winner !== 1 || !missed) return null;
+        // The first tap replaces movement too. Holding ground can put a
+        // punch out of reach. Prove the exact result on a disposable prefix.
+        const prefix = FightTape.branch(t, missed.tick);
+        let checking = false, worked = false;
+        const trial = FightTape.playback(prefix, (e) => {
+            if (checking) worked ||= FightTape.corrected(missed, e, trial.duel);
+        });
+        const sim = trial.duel;
+        while (trial.reader.tick < missed.tick && sim.winner === null)
+            trial.reader.step(sim, null, true);
+        checking = true;
+        for (let i = 0; i < 48 && !worked && sim.winner === null; i++) {
+            sim.step(1 / 60, i === 0 ? { [missed.key]: true } : {});
+        }
+        return worked ? missed : null;
+    }
+
     // A fixed jump may put the player in hitstun with no way to act. Seek
     // backward to a real decision, without clearing stun or changing inputs.
     // Explicit frame takeover and Retry moment bypass this search.

@@ -13,6 +13,8 @@ function practice(id, element, controls, fps = 60, limit = 12, drills = Drills) 
     const events = [];
     const duel = new Duel(player, rival, {
         training: true,
+        rules: id === 'chase' || id === 'escape' ? Duel.currentRules : undefined,
+        style: id === 'escape' ? 'Viper' : undefined,
         echo: id === 'echo' ? element : undefined,
         rng,
         onEvent(e) {
@@ -39,6 +41,15 @@ const exercises = {
         echo: echo.ready,
     }),
     combo: (you) => (you.chain === 2 ? { heavy: true } : { jab: true }),
+    chase: (you, rival, incoming, events, duel) => ({
+        heavy: you.state === 'idle' || you.state === 'run',
+        dodge: duel.canChase,
+        jab: you.state === 'chase',
+    }),
+    escape: (you, rival, incoming, events, duel) => ({
+        heavy: (you.state === 'idle' || you.state === 'run') && !rival.parry,
+        dodge: duel.canChase && !!duel.escapeReady,
+    }),
     guard: (you, opponent, incoming, events) => ({
         guard: incoming || !events.some((e) => e.type === 'block'),
     }),
@@ -67,6 +78,107 @@ describe('Practice drills', () => {
             }
         });
     }
+
+    it('restores Chase meter after a missed launch and an empty dash, then accepts a new Heavy', () => {
+        const meters = [];
+        const { session, events } = practice('chase', 'Normal', (you, rival, incoming, events, duel) => {
+            const launches = events.filter((e) => e.type === 'hit' && !e.chase).length;
+            if (duel.canChase) return { dodge: launches > 1 };
+            if (you.state === 'chase') return { heavy: launches === 3 };
+            if (you.state === 'idle' || you.state === 'run') {
+                meters[launches] ??= you.meter;
+                return { heavy: true };
+            }
+            return {};
+        });
+        assert.deepEqual(meters.slice(0, 3), [25, 25, 25]);
+        assert.equal(events.filter((e) => e.type === 'chase').length, 2);
+        assert.ok(events.some((e) => e.type === 'hit' && e.chase && e.move === 'heavy'));
+        assert.ok(session.success);
+    });
+
+    it('accepts a fresh Jab tapped after Dodge during launch hitstop', () => {
+        const taps = [{ dodge: true }, { jab: true }];
+        const { session, events } = practice('chase', 'Normal', (you, rival, incoming, events, duel) => {
+            if (!events.length) return { heavy: true };
+            if (!duel.canChase || !taps.length) return {};
+            assert.ok(duel.hitstop > 0);
+            return taps.shift();
+        });
+        assert.equal(taps.length, 0);
+        assert.ok(events.some((e) => e.type === 'hit' && e.chase && e.move === 'jab'));
+        assert.ok(session.success);
+    });
+
+    it('holding Dodge before Heavy lands cannot start Chase', () => {
+        const { session, events } = practice('chase', 'Normal', (you, rival, incoming, events) =>
+            events.length ? { dodge: true } : { heavy: true }
+        );
+        assert.ok(events.some((e) => e.type === 'hit' && e.move === 'heavy'));
+        assert.ok(!events.some((e) => e.type === 'chase'));
+        assert.equal(session.success, false);
+    });
+
+    it('requires a fresh punch during Chase even with Heavy held through the launch', () => {
+        const { session, events } = practice('chase', 'Normal', (you, rival, incoming, events, duel) => ({
+            heavy: true,
+            dodge: duel.canChase,
+        }));
+        assert.ok(events.some((e) => e.type === 'chase'));
+        assert.ok(!events.some((e) => e.type === 'hit' && e.chase));
+        assert.equal(session.success, false);
+    });
+
+    it('rearms both meters after an Escape parry and accepts a delayed Heavy on retry', () => {
+        const starts = [];
+        const { session, events } = practice('escape', 'Normal', (you, rival, incoming, events, duel) => {
+            const retry = events.some((e) => e.type === 'parry');
+            if (!events.length || (retry && starts.length === 1))
+                starts.push([you.meter, rival.meter, duel.chaseRead]);
+            return (retry ? exercises.escape : exercises.chase)(you, rival, incoming, events, duel);
+        });
+        assert.deepEqual(starts, [[25, 60, 'jab'], [25, 60, 'jab']]);
+        assert.equal(events.filter((e) => e.type === 'chase' && e.cost === 25).length, 2);
+        assert.equal(events.filter((e) => e.type === 'escape' && e.cost === 60).length, 2);
+        assert.ok(events.some((e) => e.type === 'parry' && e.source === 1));
+        assert.ok(session.success);
+    });
+
+    it('rejects a Heavy pressed during the Escape guard even if it lands after the guard drops', () => {
+        let early = false;
+        const { session, events } = practice('escape', 'Normal', (you, rival, incoming, events, duel) => {
+            if (!events.some((e) => e.type === 'escape'))
+                return exercises.escape(you, rival, incoming, events, duel);
+            if (rival.parry && !early) {
+                early = true;
+                return { heavy: true };
+            }
+            return {};
+        });
+        assert.ok(early);
+        assert.equal(events.filter((e) => e.type === 'hit' && e.move === 'heavy').length, 2);
+        assert.equal(session.success, false);
+    });
+
+    it('can cancel a queued Chase punch with Guard and still bait Escape', () => {
+        const taps = [{ jab: true }, { guard: true }];
+        const { session, events } = practice('escape', 'Normal', (you, rival, incoming, events, duel) => {
+            if (you.state === 'chase' && taps.length) return taps.shift();
+            return exercises.escape(you, rival, incoming, events, duel);
+        });
+        assert.equal(taps.length, 0);
+        assert.ok(!events.some((e) => e.type === 'windup' && e.chase));
+        assert.ok(session.success);
+    });
+
+    it('an ordinary Heavy after the Escape opening closes earns no credit', () => {
+        const { session, events } = practice('escape', 'Normal', (you, rival, incoming, events, duel) => {
+            if (events.some((e) => e.type === 'escape')) return { heavy: !rival.openFor };
+            return exercises.escape(you, rival, incoming, events, duel);
+        });
+        assert.ok(events.filter((e) => e.type === 'hit' && e.move === 'heavy').length > 1);
+        assert.equal(session.success, false);
+    });
 
     it('only awards Echo for a confirmed reaction and resets a missed mark', () => {
         const { session, events } = practice(

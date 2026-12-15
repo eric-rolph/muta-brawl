@@ -360,5 +360,27 @@
         }
     }
 
-    window.Score = { start, intensity, stop, echo, impact };
+    // The swing accents sit on top of the normal hit. Save the second full
+    // impact for a wall, where the low thud breaks into two little cracks.
+    function chase(engine, event) {
+        if (engine.muted) return;
+        const slide = (freq, endFreq, duration, gain, delay = 0) =>
+            engine.playTone({ freq, endFreq, duration, gain, delay, type: 'triangle' });
+        if (event.type === 'chase') {
+            engine.playNoiseBurst({ duration: 0.17, highpass: 830, gain: 0.34 });
+            slide(140, 670, 0.25, 0.36);
+            slide(290, 1250, 0.18, 0.19, 0.047);
+        } else if (event.type === 'wall') {
+            impact(true);
+            slide(177, 44, 0.24, 0.89);
+            engine.playNoiseBurst({ duration: 0.15, highpass: 420, gain: 0.63 });
+            for (const delay of [0.023, 0.061]) {
+                slide(490, 83, 0.074, 0.39, delay);
+                engine.playNoiseBurst({ duration: 0.05, highpass: 1950, gain: 0.29, delay });
+            }
+        } else if (event.move === 'jab') slide(320, 1490, 0.19, 0.38, 0.028);
+        else slide(645, 57, 0.16, 0.42, 0.021);
+    }
+
+    window.Score = { start, intensity, stop, echo, impact, chase };
 })();

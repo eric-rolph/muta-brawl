@@ -2579,9 +2579,12 @@ dialog h3:not(:first-child) {
 }
 .sparring {
     position: absolute;
-    top: 4%;
+    top: 0.45vh;
     left: 50%;
-    transform: translate(-50%, -88%);
+    padding: 0.16em 0.78em;
+    background: var(--ink);
+    clip-path: var(--swipe);
+    transform: translateX(-50%) rotate(-2deg);
     text-transform: uppercase;
     letter-spacing: 0.09em;
     color: var(--cyan);
@@ -3577,4 +3580,97 @@ button.medal-list {
     .draft .part-proof canvas[data-part] {
         max-width: 100%;
     }
+}
+
+/* A live cancel is marked on the inputs themselves. Keep each target still. */
+.controls [data-key].chase-open {
+    position: relative;
+    color: var(--ink);
+    background: var(--gold);
+    box-shadow: 0 4px var(--ink), 0 0 0 2px var(--paper);
+}
+.controls [data-key].chase-open::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: clamp(3px, 0.6vh, 7px);
+    background: #a22417;
+    transform-origin: left;
+    transform: scaleX(var(--left));
+}
+.controls [data-key].chase-open.held { background: var(--cyan); }
+#hint.chase-tip { background: var(--gold); color: var(--ink); text-shadow: none; }
+.grudge-note, .gene .grudge-tag, .grudge-win {
+    display: block;
+    padding: 0.35em 0.55em;
+    font: 700 0.91em/1.13 Barlow, sans-serif;
+    background: #311d26;
+    color: #fff1d0;
+    border-left: 3px solid #ff674a;
+}
+.grudge-note b { display: block; color: #ff9272; }
+.grudge-win {
+    margin: 4px 0;
+    border-color: var(--cyan);
+    color: var(--cyan);
+    background: var(--ink);
+}
+#grudge {
+    width: max-content;
+    margin: 6px 0 0 auto;
+    background: var(--ink);
+    color: var(--paper);
+    font: 800 clamp(11px, 1.12vw, 17px)/1.28 Barlow, sans-serif;
+    padding: 0.3em 0.56em;
+    border-right: 3px solid var(--side);
+}
+#grudge.met { color: var(--cyan); border-color: currentColor; }
+#grudge + .combo { margin-top: 0.6vh; }
+@media (max-width: 520px) {
+    #grudge { margin-top: 34px; font-size: 12px; }
+    #grudge + .combo { margin-top: 0; }
+}
+
+
+/* The matchup is optional. Pick it right off the bill, with no new stop. */
+.grudge-bill {
+    position: absolute;
+    left: 50%;
+    top: 56.2%;
+    transform: translate(-50%, -50%) rotate(-3deg);
+    display: grid;
+    justify-items: center;
+    gap: 0;
+    padding: 0.24em 1.12em 0.39em;
+    clip-path: var(--swipe);
+    font-size: clamp(13px, min(1.22vw, 2.4vh), 22px);
+    color: var(--paper);
+    background: var(--ink);
+    white-space: nowrap;
+}
+.grudge-bill b {
+    font: 400 1.16em/1.38 Anton, Impact, sans-serif;
+    color: var(--gold);
+    text-transform: uppercase;
+    transform: skew(-7deg);
+}
+.grudge-bill:is(:hover, :focus-visible) { background: #72201c; color: white; }
+.grudge-bill.taken b { color: var(--cyan); }
+@media (max-width:719px) and (orientation:portrait) {
+    .grudge-bill { top: 46%; font-size: clamp(11px, 1.66vh, 15px); }
+}
+@media (max-height:500px) and (orientation:landscape) {
+    .grudge-bill { min-height: 0; font-size: clamp(10px, 2.85vh, 13px); }
+}
+
+.controls [data-key].scouted {
+    color: #ff9b85;
+    text-decoration: line-through;
+    box-shadow: 0 4px var(--ink), 0 0 0 2px var(--pink);
+}
+.grudge-win.missed { color: #ffb487; }
+.combo.read-broken {
+    font-size: clamp(15px, min(2.5vw, 4vh), 40px);
+    color: var(--cyan);
+    transform: skew(-9deg) rotate(3deg);
 }

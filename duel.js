@@ -79,7 +79,7 @@
             evade: 0.07,
         },
         Viper: {
-            scout: 'Step out of Acid Wake as Viper retreats, then chase with a heavy.',
+            scout: 'Dodge Acid Wake late to catch Viper off balance.',
             pattern: ['JJB', 'HB', 'JJHB', 'JB'],
             rest: 0.38,
             guard: 0.14,
@@ -214,6 +214,8 @@
         f.duration = duration;
         f.progress = f.age = 0;
         f.armor = false;
+        if (f.flight) f.flight = 0;
+        if (f.wall) f.wall = 0;
         if (state !== 'guard') f.parry = 0;
         if (state !== 'windup' && state !== 'strike' && state !== 'special') {
             f.move = null;
@@ -225,8 +227,13 @@
     class Duel {
         static styles = Object.keys(styles);
         // 1: original combat. 2: Echo and champion memory. 3: elite reversal
-        // openers resist jab pressure. Stored recordings keep their rules.
-        static currentRules = 3;
+        // openers resist jab pressure. 4: preserve jab follow-ups and dodge
+        // direction during recovery. Stored recordings keep their rules.
+        static currentRules = 4;
+        static chaseCost = 25;
+        static escapeCost = 60;
+        static chaseWindow = 0.32;
+        static chaseTime = 0.29;
         static scout(style) {
             return styles[style]?.scout || styles.Slugger.scout;
         }
@@ -337,6 +344,18 @@
             // retains the exact same opponent behavior when resumed.
             this.elite =
                 options.elite === true && !even && level < 6 && this.style !== 'Apex' && this.rules >= 2;
+            const slot = options.grudge;
+            this.grudge =
+                this.elite &&
+                this.rules >= 4 &&
+                typeof slot === 'string' &&
+                slot !== 'Head' &&
+                Object.hasOwn(traits, slot) &&
+                this.fighters[1].genes[slot]
+                    ? slot
+                    : null;
+            this.grudgeReady = this.grudge === 'Torso';
+            this.grudgeAt = this.remaining;
             this.scouted = [];
             this.reversal = null;
             this.reversed = false;
@@ -373,6 +392,19 @@
 
         event(type, f, extra = {}) {
             const target = this.fighters[1 - f.index];
+            // Elites and the title opponent can challenge one habit per bout.
+            // Learn from outcomes only. A real fusion or Echo link changes the
+            // pattern, even on the same frame as its triggering defense.
+            if (!this.answered && this.rules >= 4 && this.difficulty >= 1 &&
+                !this.training && !this.autoStyle && (this.elite || this.style === 'Apex')) {
+                if (type === 'fusion' || type === 'echoReact') {
+                    if (this.answer) this.readBrokenUntil = this.remaining - 1.55;
+                    this.lastDefense = this.answer = null;
+                } else if ((type === 'parry' && !f.index) || (type === 'evade' && f.index)) {
+                    this.answer = this.lastDefense === type ? type : null;
+                    this.lastDefense = type;
+                }
+            }
             if (this.fighters[0].link) Links.trigger(this, type, f, target, extra);
             if (type === 'fusion' && this.elite && f.index === 0 && f.activations >= 2 && !this.reversed) {
                 this.reversed = true;
@@ -385,7 +417,7 @@
                 target: target.index,
                 move: f.move,
                 x: point.x,
-                y: point.y - 140,
+                y: point.y - (extra.read === 'evade' ? 45 : extra.read === 'parry' ? 118 : 140),
                 ...extra,
             });
         }
@@ -433,6 +465,94 @@
             return result;
         }
 
+        // An earned cancel, never a side effect of holding Dodge or attack.
+        // Keep attack choices made in hitstop even before the dash starts.
+        get canChase() {
+            const [f, foe] = this.fighters;
+            return this.rules >= 4 && !this.autoStyle && !this.hazard && this.winner === null &&
+                f.meter >= Duel.chaseCost && f.state === 'strike' && !!f.attack?.launch &&
+                f.age < Duel.chaseWindow && foe.state === 'hurt' && foe.hp > 0;
+        }
+
+        // Once a follow-up has landed, experienced rivals can predict the
+        // same one. A different punch is safe. The HUD shows the prediction
+        // before the player pays, including which response to expect.
+        get chaseResponse() {
+            if (!this.chaseRead) return null;
+            return ['Viper', 'Phantom'].includes(this.style) ||
+                (this.style === 'Apex' && this.fighters[1].phase === 2) ? 'dodge' : 'parry';
+        }
+
+        // Quote the escape on contact. A later Echo must not change the offer.
+        get escapeReady() {
+            const f = this.fighters[0];
+            return f.state === 'chase' ? f.escape : this.canChase && f.attack.escape;
+        }
+
+        // The rival commits before seeing the follow-up. Let the dash end
+        // empty to draw the response, then hit once the defense expires.
+        escapeChase(foe, response) {
+            const ai = this.brains[1];
+            if (ai) {
+                ai.guard = ai.wait = 0;
+                ai.defense = null;
+                ai.plan = '';
+            }
+            foe.buff = 0;
+            foe.openFor = 1.09;
+            foe.vx = 0;
+            if (response === 'dodge') this.dodge(foe, true);
+            else {
+                this.defend(foe);
+                foe.parry = 0.245;
+            }
+            this.chaseRead = null;
+            this.event('escape', foe, { response, cost: Duel.escapeCost });
+        }
+
+        catchChase(foe) {
+            const ai = this.brains[1];
+            const response = this.chaseResponse;
+            this.event('chaseRead', foe, { move: this.chaseRead, response });
+            ai.defense = null;
+            ai.plan = '';
+            ai.wait = 0;
+            if (response === 'dodge') {
+                this.dodge(foe, true);
+                ai.plan = 'JJH';
+            } else {
+                this.defend(foe);
+                ai.guard = 0.12;
+            }
+        }
+
+        pursue(f, foe) {
+            f.escape = this.escapeReady;
+            if (f.escape) foe.meter -= Duel.escapeCost;
+            f.meter -= Duel.chaseCost;
+            f.vx = 0;
+            f.comboTime = Math.max(f.comboTime, 0.72);
+            pose(f, 'chase', Duel.chaseTime);
+            // Stretch only the remaining arc. A late dash must not teleport the
+            // falling opponent back to the apex or alter timers on a recording.
+            foe.flight = clamp((0.42 - foe.age) / 0.52, 0.16, 0.78);
+            foe.duration = foe.age + 0.52;
+            this.hitstop = f.escape ? 0.115 : 0.05;
+            this.event('chase', f, { cost: Duel.chaseCost, escape: f.escape });
+        }
+
+        rebound(f) {
+            const side = f.wall;
+            f.wall = 0;
+            f.x = side > 0 ? 1078 : 122;
+            f.vx = -side * 1100;
+            f.vy = -455;
+            f.duration = f.age + 0.52;
+            const received = this.damage(f, 8);
+            this.hitstop = 0.085;
+            this.event('wall', this.fighters[0], { x: f.x, y: f.y - 100, side, ...received });
+        }
+
         // Use a short one-command buffer so taps survive hitstop and late recovery.
         step(dt, input = {}) {
             if (this.winner !== null || !Number.isFinite(dt) || dt <= 0) return;
@@ -442,13 +562,38 @@
                 if (input.echo && !this.buttons.echo && this.echo.ready) this.echo.pending = true;
                 this.buttons.echo = !!input.echo;
             }
+            const player = this.fighters[0];
+            if (input.dodge && !this.buttons.dodge && this.canChase) {
+                this.pendingChase = true;
+                this.buffer = null;
+            }
             for (const key of ['jab', 'heavy', 'guard', 'special', 'dodge']) {
                 if (input[key] && !this.buttons[key]) {
                     // Accept the finisher as soon as jab two connects, even at the slowest speed.
-                    const finisher = key === 'heavy' && this.fighters[0].chain === 2;
-                    this.buffer = { key, life: key === 'special' ? 0.45 : finisher ? 0.32 : 0.18 };
+                    const finisher = key === 'heavy' && player.chain === 2;
+                    let life = key === 'special' ? 0.45 : finisher ? 0.32 : 0.18;
+                    // A fresh tap after contact survives to the first actionable
+                    // tick. A missed, armored or finishing jab has no chain.
+                    if (
+                        this.rules >= 4 &&
+                        (key === 'jab' || key === 'heavy') &&
+                        player.state === 'strike' &&
+                        player.move === 'jab' &&
+                        player.chain
+                    )
+                        life = Math.max(life, player.duration - player.age + STEP);
+                    if ((this.pendingChase || player.state === 'chase') &&
+                        (key === 'jab' || key === 'heavy'))
+                        life = Duel.chaseTime + STEP * 2;
+                    if (key !== 'dodge' || !this.pendingChase) this.buffer = { key, life };
                 }
                 this.buttons[key] = !!input[key];
+            }
+            // Direction can arrive before or after the dodge button. Releasing
+            // a thumb during hitstop must not turn a cross into a retreat.
+            if (this.rules >= 4 && this.buffer?.key === 'dodge') {
+                const dir = Number(!!input.right) - Number(!!input.left);
+                if (dir) this.buffer.through = dir === sign(player);
             }
             this.pending += Math.min(0.25, dt);
             while (this.pending >= STEP - 1e-9 && this.winner === null) {
@@ -463,6 +608,13 @@
 
         tick(input) {
             const [player, enemy] = this.fighters;
+            if (this.pendingChase) {
+                this.pendingChase = false;
+                if (this.canChase) {
+                    this.pursue(player, enemy);
+                    return;
+                }
+            }
             this.remaining = Math.max(0, this.remaining - STEP);
             this.hazardWait -= STEP;
             player.linkCooldown = Math.max(0, player.linkCooldown - STEP);
@@ -500,13 +652,43 @@
                 f.progress = f.duration ? Math.min(1, f.age / f.duration) : 0;
                 f.x += f.vx * STEP;
                 f.vx *= 0.926;
-                f.y = Math.min(0, f.y + f.vy * STEP);
-                f.vy = f.y < 0 ? f.vy + 3300 * STEP : 0;
-                if (f.move === 'hazard' && this.hazard) {
+                const airStep = f.flight ? STEP * f.flight : STEP;
+                f.y = Math.min(0, f.y + f.vy * airStep);
+                f.vy = f.y < 0 ? f.vy + 3300 * airStep : 0;
+                if (f.wall && (f.wall > 0 ? f.x >= 1078 : f.x <= 122)) {
+                    this.rebound(f);
+                    if (this.finished()) return;
+                }
+                if (f.state === 'chase') {
+                    const gap = Math.max(0, Math.abs(other.x - f.x) - GAP);
+                    f.x += sign(f) * Math.min(gap, gap * STEP / Math.max(STEP, 0.22 - f.age));
+                    if (f.progress >= 1) {
+                        if (f.escape) this.escapeChase(other, f.escape);
+                        const key = this.buffer?.key;
+                        if (key === 'jab' || key === 'heavy') {
+                            this.buffer = null;
+                            this.start(f, key, { chase: true });
+                        } else if (!f.escape) {
+                            // An empty dash buys position but no free extension.
+                            other.flight = 0;
+                            other.duration = Math.min(other.duration, other.age + 0.09);
+                        }
+                    }
+                } else if (f.move === 'hazard' && this.hazard) {
                     this.animateHazard(f);
                 } else if (f.state === 'windup') {
+                    // The sweep waits out an actual dodge. It can still miss
+                    // out of reach. Invulnerability itself is never bypassed.
+                    if (f.attack?.read === 'evade') {
+                        f.facingRight = f.x < other.x;
+                        if (f.progress >= 1 && other.invincible > 0) {
+                            f.age = f.duration - STEP;
+                            f.progress = f.age / f.duration;
+                        }
+                    }
                     f.armor =
-                        f.move === 'special' ||
+                        f.move === 'special' || f.attack?.read != null ||
+                        f.attack?.grudge || f.attack?.fang ||
                         (this.rules >= 3 && f.attack?.reversal && f.attack.opener) ||
                         (f.heavy && f.progress > 0.31);
                     // Preserve a readable anticipation pose before the lunge.
@@ -546,6 +728,10 @@
             if (this.autoStyle) this.think(player, enemy);
             else this.control(player, enemy, input);
             if (this.training) {
+                if (enemy.openFor > 0) {
+                    enemy.openFor = enemy.buff ? 0 : Math.max(0, enemy.openFor - STEP);
+                    if (!enemy.parry && enemy.state === 'guard') pose(enemy, 'idle');
+                }
                 this.practiceTimer -= STEP;
                 if (this.practiceTimer <= 0 && free(enemy)) {
                     if (Math.abs(player.x - enemy.x) > 318) this.walk(enemy, sign(enemy));
@@ -589,6 +775,8 @@
         }
 
         dodge(f, through) {
+            if (!f.index && this.hazard?.answer)
+                this.hazard.fromDanger = Duel.danger(this.hazard, f.x);
             pose(f, 'dodge', 0.36);
             f.invincible = f.genes.RightLeg === 'Cybernetic' ? 0.34 : 0.25;
             f.dodgeCooldown = f.genes.RightLeg === 'Normal' ? 0.94 : 1.26;
@@ -622,12 +810,13 @@
                 f.move === 'jab' &&
                 f.chain &&
                 f.progress > 0.63 &&
-                (input.guard || key === 'dodge')
+                (input.guard || key === 'dodge' || (this.rules >= 4 && key === 'guard'))
             )
                 pose(f, 'idle');
             if (!free(f)) return;
             this.buffer = null;
-            if (key === 'dodge' && !f.dodgeCooldown) return this.dodge(f, dir === sign(f));
+            if (key === 'dodge' && !f.dodgeCooldown)
+                return this.dodge(f, dir ? dir === sign(f) : !!buffered.through);
             if (this.hazard && dir) return this.walk(f, dir);
             if (key === 'special' && f.meter >= 100) return this.start(f, 'special');
             if (key === 'guard' || (input.guard && key !== 'jab' && key !== 'heavy')) return this.defend(f);
@@ -642,9 +831,11 @@
             else if (f.state !== 'idle') pose(f, 'idle');
         }
 
-        start(f, move, reversal = false) {
-            const combo = f.chain >= 2;
+        start(f, move, { reversal, chase, grudge, fang, read } = {}) {
             const jab = move === 'jab';
+            // The stolen left arm leads with its finishing jab. Resolve its
+            // damage, venom and guard chip through the usual trait rules.
+            const combo = grudge ? jab : !chase && f.chain >= 2;
             const special = move === 'special';
             const head = f.genes.Head;
             const a = { move, combo, lunge: 93, reach: 272, recovery: 0.49, power: combo ? 25 : 21 };
@@ -686,7 +877,33 @@
                 if (this.reversal && this.reversal.moves.length < 2)
                     this.reversal.moves = this.scouted.slice().reverse();
             }
-            pose(f, 'windup', windup / f.speed);
+            if (chase) {
+                a.chase = true;
+                windup = jab ? 0.10 : 0.16;
+                a.recovery = jab ? 0.205 : 0.39;
+                a.power = jab ? 11 : 22;
+            }
+            if (read) {
+                a.read = read;
+                windup = 0.84 * f.speed;
+                a.lunge += read === 'parry' ? 125 : 310;
+                a.power = 32;
+                a.recovery = 0.79 * f.speed;
+            }
+            if (fang) {
+                a.fang = true;
+                a.lunge += 385;
+                a.recovery = 0.73 * f.speed;
+                windup = 0.56 * f.speed;
+            }
+            if (grudge) {
+                a.grudge = true;
+                if (jab) a.lunge += 55;
+                if (this.grudge.endsWith('Leg')) a.lunge += 265;
+                a.recovery = 0.84 * f.speed;
+            }
+            pose(f, 'windup', grudge ? 0.82 : windup / f.speed);
+            if (grudge || fang || read) f.armor = true;
             f.attack = a;
             f.move = move;
             f.heavy = !jab || combo;
@@ -713,7 +930,13 @@
             if (this.echo) this.echo.remember(move, 60 - this.remaining, f.index);
             if (reversal && this.reversal.cursor === 1)
                 this.event('reversal', f, { moves: this.reversal.moves.slice() });
-            this.event('windup', f, { duration: f.duration, ...(reversal ? { reversal: true } : {}) });
+            this.event('windup', f, {
+                duration: f.duration,
+                ...(grudge ? { grudge: true } : {}),
+                ...(read ? { read } : {}),
+                ...(reversal ? { reversal: true } : {}),
+                ...(chase ? { chase: true } : {}),
+            });
             if (this.brains[1 - f.index]) this.readAttack(f);
         }
 
@@ -723,6 +946,7 @@
         }
 
         stagger(f, time) {
+            if (this.training && f.openFor) f.openFor = 0;
             if (f.index && this.reversal?.cursor) this.breakReversal();
             pose(f, 'hurt', time);
             f.intent = '';
@@ -741,6 +965,20 @@
             }
         }
 
+        // Publish readiness before the matching event so a parry or evade
+        // can complete its goal on this frame. Other attacks never qualify.
+        defended(a, action) {
+            if (a.read) return { move: a.move, read: a.read };
+            if (!a.grudge) return { move: a.move };
+            const required = this.grudge === 'Tail' ? 'parry' : 'evade';
+            if (this.grudge.endsWith('Arm') || action === required) {
+                this.grudgeReady = true;
+                // Leave an opening for the punish before a signature hazard.
+                this.hazardWait = Math.max(this.hazardWait, 1.45);
+            }
+            return { move: a.move, grudge: true };
+        }
+
         impact(f, foe, a) {
             const { move, combo } = a;
             const jab = move === 'jab';
@@ -754,15 +992,26 @@
                     this.breakReversal();
                 else if (!a.opener) this.reversal = null;
             }
+            if (a.chase && this.chaseRead === move && foe.state === 'hurt' &&
+                distance >= 0 && distance <= a.reach) {
+                // Swinging past a slip leaves a short defensive window. A
+                // second raw heavy should not armor through the return jab.
+                if (this.chaseResponse === 'dodge') a.recovery = 0.44 * f.speed;
+                this.catchChase(foe);
+            }
             if (f.state === 'windup') pose(f, special ? 'special' : 'strike', a.recovery / f.speed);
             if (foe.invincible > 0 && Math.abs(distance) < a.reach + 230) {
+                if (a.chase && foe.openFor) {
+                    foe.openFor = 0;
+                    f.duration = 0.49;
+                }
                 f.chain = 0;
                 const ai = this.brains[foe.index];
                 if (ai && !ai.plan) {
                     ai.wait = 0;
                     ai.plan = 'JJH';
                 }
-                this.rewardDodge(foe, f, 10, { move });
+                this.rewardDodge(foe, f, 10, this.defended(a, 'evade'));
                 return;
             }
             if (distance > a.reach || distance < 0) {
@@ -770,7 +1019,7 @@
                 this.event('whiff', f, { move });
                 return;
             }
-            if (foe.parry > 0) {
+            if (foe.parry > 0 && a.read !== 'parry') {
                 this.stagger(f, 0.74);
                 f.vx = sign(foe) * 380;
                 const reader = this.brains[foe.index];
@@ -784,7 +1033,7 @@
                 if (foe.genes.Tail === 'Toxic') f.venom = Math.max(f.venom, 2);
                 this.charge(foe, foe.genes.Tail === 'Cybernetic' ? 36 : 24);
                 this.hitstop = 0.105;
-                this.event('parry', foe, { move });
+                this.event('parry', foe, this.defended(a, 'parry'));
                 return;
             }
             const guard = foe.state === 'guard';
@@ -801,7 +1050,9 @@
             const damage = Math.max(1, Math.round(power));
             const received = this.damage(foe, damage);
             this.charge(foe, block ? (foe.genes.Tail === 'Cybernetic' ? 17 : 5) : Math.ceil(damage * 0.56));
-            if (!special)
+            if (a.chase) {
+                if (jab && !block && !armored) this.charge(f, 10);
+            } else if (!special)
                 this.charge(f, block ? 2 : heavy ? (f.genes.RightArm === 'Cybernetic' ? 30 : 15) : 8);
             f.chain = jab && !combo && !armored ? f.chain + 1 : 0;
             f.chainTime = 0.68;
@@ -844,6 +1095,10 @@
                     }
                 }
                 if (launch) foe.vy = -530;
+                if (this.rules >= 4 && f.index === 0 && !this.autoStyle && heavy && !a.chase && !broken) {
+                    a.launch = true;
+                    foe.vy = -685;
+                }
                 if (special) {
                     if (f.genes.Head === 'Normal') this.heal(f, 12);
                     if (f.genes.Head === 'Toxic') foe.venom = 3;
@@ -864,15 +1119,36 @@
                     sign(f) * recoil * (block ? 0.44 : 1) * (foe.genes.LeftLeg === 'Volcanic' ? 0.55 : 1);
                 if (launch) f.vx = -sign(f) * 365;
             }
-            this.hitstop = special ? 0.112 : launch ? 0.078 : 0.044;
+            if (a.chase && !block && !armored) {
+                if (this.brains[1] && this.difficulty >= 1 && (this.level >= 3 || this.elite))
+                    this.chaseRead = move;
+                if (jab) {
+                    foe.vx = sign(f) * 170;
+                    foe.vy = -275;
+                } else {
+                    foe.vx = sign(f) * 2820 * (foe.genes.LeftLeg === 'Volcanic' ? 0.55 : 1);
+                    foe.vy = 720;
+                    foe.wall = sign(f);
+                }
+            }
+            this.hitstop = a.chase ? (jab ? 0.062 : 0.11) : special ? 0.112 : launch ? 0.078 : 0.044;
             this.event(block ? 'block' : broken ? 'break' : 'hit', f, {
                 move,
                 combo: !block && !armored ? f.combo : 0,
+                ...(a.chase ? { chase: true } : {}),
+                ...(a.grudge ? { grudge: true } : {}),
+                ...(a.read ? { read: a.read } : {}),
                 ...received,
                 armored,
                 counter,
             });
             if (f.index === 0 && !block && !armored && this.echo) this.echo.confirm(this, move);
+            // Siphon or Rupture can remove the meter or the fighter on this same hit.
+            if (a.launch && this.chaseRead && this.canChase &&
+                foe.meter >= Duel.escapeCost && !this.brains[1]?.frenzyOpener) {
+                a.escape = this.chaseResponse;
+                this.event('escapeReady', foe, { response: a.escape });
+            }
         }
 
         // Explicitly opt a practice opponent into one boss tell. Free sparring
@@ -917,6 +1193,15 @@
                     direction > 0
                         ? 'Run right past the stripe or dodge late.'
                         : 'Run left past the stripe or dodge late.';
+            }
+            // A late dodge earns the whole punish. A safe walk gives the
+            // original owner a second beat. Clones only know the first.
+            if (this.rules >= 4 && this.difficulty >= 1 && this.style !== 'Apex') {
+                const h = this.hazard;
+                h.answer = style === 'Viper' ? 'fang' : 'parry';
+                h.hint = style === 'Viper'
+                    ? 'Dodge late from acid or run out, then parry!'
+                    : 'Dodge late from purple or run ' + (h.direction > 0 ? 'right' : 'left') + ', then wait!';
             }
             if (inherited) {
                 const blockable = style === 'Phantom';
@@ -1029,6 +1314,21 @@
                 this.stagger(f, 0.65);
                 this.charge(player, player.genes.Tail === 'Cybernetic' ? 17 : 5);
                 this.event('hazardMiss', f, { ...details, blocked: true });
+                return;
+            }
+            if (clear && h.answer && !(h.fromDanger && player.invincible)) {
+                const ai = this.brains[f.index];
+                this.charge(player, 8);
+                this.event('hazardMiss', f, { ...details, answer: h.answer });
+                f.facingRight = f.x < player.x;
+                ai.plan = '';
+                ai.defense = null;
+                f.chain = 0;
+                if (h.answer === 'parry') {
+                    this.defend(f);
+                    f.parry = 0.52;
+                    f.openFor = 1.31;
+                } else this.start(f, 'heavy', { fang: true });
                 return;
             }
             if (clear) {
@@ -1181,7 +1481,44 @@
             ai.wait = 0.45;
             f.chain = 0;
             const move = counter.moves[counter.cursor++];
-            this.start(f, move, true);
+            this.start(f, move, { reversal: true });
+            return true;
+        }
+
+        grudgeOpener(f, player, ai, distance) {
+            const slot = this.grudge;
+            if (
+                this.grudgeReady ||
+                this.remaining > this.grudgeAt ||
+                f.intent ||
+                f.reading ||
+                this.hazard ||
+                this.reversal?.cursor
+            )
+                return false;
+            // A leg rush commits from farther out. The leading stride uses
+            // the equipped leg's real forward speed, or its dodge on entry.
+            if (slot === 'RightLeg' && !f.dodgeCooldown && distance > 500) {
+                this.dodge(f, true);
+                return true;
+            }
+            if (distance > (slot.endsWith('Leg') ? 505 : 345)) {
+                this.walk(f, sign(f));
+                return true;
+            }
+            if (slot === 'Tail' && !f.buff) {
+                if (!f.guardCooldown) this.defend(f);
+                if (f.parry) return true;
+            }
+            if (player.state === 'hurt' && player.duration - player.age > 0.36) return true;
+            this.grudgeAt = this.remaining - 4;
+            ai.plan = '';
+            ai.defense = null;
+            ai.guard = 0;
+            ai.wait = 0.45;
+            f.chain = 0;
+            this.start(f, slot === 'LeftArm' ? 'jab' : 'heavy', { grudge: true });
+            ai.read = f.duration;
             return true;
         }
 
@@ -1220,6 +1557,18 @@
             }
             if (this.elite && this.reverseSwings(f, player, ai)) return;
             if (this.beginHazard(f, player, ai)) return;
+            if (this.grudge && this.grudgeOpener(f, player, ai, distance)) return;
+            if (this.answer && !f.intent && !f.reading && !f.buff && distance < 390 &&
+                (free(player) || player.state === 'strike' || player.state === 'special') &&
+                (this.answer === 'parry' ? player.dodgeCooldown : player.guardCooldown) < 0.49) {
+                const read = this.answer;
+                this.answer = null;
+                this.answered = true;
+                ai.defense = null;
+                ai.plan = '';
+                ai.wait = ai.guard = f.chain = 0;
+                return this.start(f, 'heavy', { read });
+            }
             if (f.intent) {
                 if (f.counterMove && (ai.delayGuard -= STEP) > 0) return;
                 const dodge = f.intent === 'DODGE';

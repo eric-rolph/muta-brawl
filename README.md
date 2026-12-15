@@ -41,7 +41,36 @@ Use the onscreen buttons, a keyboard, or a standard-mapped gamepad. The gamepad 
 | Take over a replay | T | X | In an individual replay, switch to free practice at the current frame |
 | Pit boost | Space | A | Grant your pick up to 60 meter once per wager |
 
-At the bell the higher percentage of health wins. **Practice** has seven guided drills and free sparring. The last drill teaches the timing for Crownquake. Watch for **RIVAL PARRY** against Flurry. Stop after the second jab, let the gold guard expire, then attack at **OPEN**. In the final fight, move into the green gap through both pulses of Aftershock.
+At the bell the higher percentage of health wins. **Practice** has nine guided drills and free sparring. The last drill teaches the timing for Crownquake. Watch for **RIVAL PARRY** against Flurry. Stop after the second jab, let the gold guard expire, then attack at **OPEN**. In the final fight, move into the green gap through both pulses of Aftershock.
+
+## Chase and Escape
+
+Try **Practice → Chase the launch**. Land Heavy, then tap Dodge as they go up. Releasing a held Heavy and tapping it again matters. You have about 0.4 seconds from the hit to spend 25 meter, then about a third of a second to choose a follow-up. The gold buttons count down.
+
+- **Jab** keeps the opponent close and returns 10 meter on a clean hit. A nearby Echo can keep punching.
+- **Heavy** slams them away. A bounce off the edge adds 8 damage. The opponent can get out of your Echo's range.
+- **Wait** and keep the meter for Echo at 40 or Special at 100. Walking away from the launch is free.
+
+On Arcade and Brutal, elite rivals and standard rivals from bout three remember your last successful Chase punch. If the warning says **PARRIES JAB**, switch to Heavy. If it says **ESCAPE READY**, the rival can cover both punches for 60 meter. Try **Practice → Bait an Escape**. Chase without pressing either attack, wait for **OPEN**, then punish. Tap Guard during the dash to cancel an accidentally queued punch. Declining the Chase saves both fighters' meter.
+
+Viper and Phantom reward a dodge that starts **inside** the colored area and lasts through impact. It earns 24 meter and a long opening. Walking clear still avoids damage and gives 8 meter. Be ready to parry Viper’s Lash or wait out Phantom’s gold guard. On Rookie, walking out earns the long opening.
+
+**Twin Palms and Sweep.** On Arcade and Brutal, an elite or the boss can punish a defensive habit once. Dodge the palm strike after two parries. Parry the tracking sweep after two evades. A fusion or an Echo reaction clears a pending counter. Watch for **READ BROKEN**.
+
+## Grudge
+
+The first elite of a fresh Circuit carries two different arm grafts. Both are available after a win. Each route uses all five fighting styles before the boss. Even if you change sides, you won't face the same style in consecutive bouts. Games saved mid-run keep their previous opponents.
+
+A replaced part can end up on the next elite in bouts two through five. The draft names the rival and shows the goal before you commit. Select **Pick Grudge** on the next poster to face them. Win the challenge and the fight to start the following bout with a full meter. Skipping a graft, replacing the head or giving the rival an element they already have in that slot creates no Grudge.
+
+| What you gave away | How to get the bonus |
+| --- | --- |
+| Left or right arm | Parry or dodge the named attack, then land a Chase jab for the left or Chase heavy for the right |
+| Either leg | Evade the stolen rush with Dodge |
+| Tail | Parry the stolen swing |
+| Torso | Link an Echo |
+
+A regular block won’t count. Watch for the named move to return after a miss. The checkmark means you’ve done enough to collect **if you win**. You can always take the standard fight instead.
 
 ## Echo
 
@@ -77,6 +106,7 @@ To boost the reaction, match your left arm to the donor's element and confirm wi
 - **Scavenge.** Win a wild bout in one of three habitats to recruit that opponent. These fights use the roster original and leave the circuit unchanged.
 - **The Pit.** Wager game credits on an AI fight. Odds are estimated from 32 exhibitions. A return includes the stake. History shows the net result.
 - **Free spar.** After a loss you can practice against the exact opponent with the same grafts, donor, starting meter, AI seed and difficulty. Even after a bust, practice keeps that matchup separate from your career. The last completed circuit fight is also available for practice from the record screen.
+- **Practice a missed counter.** Some losses offer a jump to a specific error. The suggested tap has already succeeded on a copy of that recording. Try it as your first input and finish the practice bout. Correcting the move earns a separate confirmation even if you lose. Retry the same moment for free.
 - **Rewind.** Choose **Rewind** on a loss to practice the closing exchange. The button shows the destination in seconds from the bell. The game starts by looking five seconds back. If the jump would leave you stunned or unable to respond, the game looks farther back for an opening. If your Echo is ready, you can still use it mid-swing. The prompt shows the actual time. Press **T** while watching an individual replay to take control on that exact frame, even during hitstun. Pausing lets you choose this frame or an earlier opening. The fight waits for your first input. Your health, meter, active effects, rival's decisions and attacks in progress all carry over. Take a risk, check how it worked out, then retry the same moment or jump back about five more seconds. Only a real Circuit rematch risks a life.
 - **Record.** Select the wallet or bout progress to review results, check mastery, compare the previous two champions, see Circuit and Nemesis titles by difficulty and replay the last completed circuit bout at half, normal or double speed. Each new crown also saves its title fight. After two crowns, select **Compare title fights** to watch both on one timeline. Drag the playhead to pause and inspect an exchange. The shorter match holds its final frame. The comparison is silent. Use **Watch** on an individual film for sound. Films use the fighter's name and body at the bell, before extraction.
 
@@ -89,6 +119,8 @@ Progress stays in the browser under `muta-brawl:v1`. Existing rosters, lineage, 
 Saves are specific to the browser profile and origin. A file opened directly, a localhost server and a deployed site can each have different storage. Settings includes an explicit reset confirmation.
 
 ## Design notes
+
+[The brawler study](BRAWL-LAB.md) traces the new timing, positioning and campaign decisions to their sources, with input tests and balance results.
 
 [Lysfanga: The Time Shift Warrior](https://store.steampowered.com/app/2161620/Lysfanga_The_Time_Shift_Warrior/) lets past versions of a fighter help on another attempt. Here you set up a short attack rhythm inside a single fight, then choose when and where to play it back. [Cassette Beasts](https://www.cassettebeasts.com/2020/05/11/chemistry/) uses elements to change what happens in combat. Here the donor changes the result of a successful follow-up, and each graft can change which move you want to land.
 

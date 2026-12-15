@@ -37,11 +37,20 @@
         'run',
         'victory',
         'dodge',
+        'chase',
     ];
     const cases = states.map((state) => ({ state }));
     for (const style of Duel.styles)
         for (const state of ['idle', 'run', 'windup', 'strike', 'poster']) cases.push({ state, style });
-    for (const { state, style } of cases) {
+    cases.push(
+        { state: 'windup', chase: true },
+        { state: 'strike', chase: true },
+        { state: 'hurt', flight: 1 },
+        { state: 'hurt', flight: 1, rebound: 1 }
+    );
+    for (const read of ['parry', 'evade'])
+        for (const state of ['windup', 'strike']) cases.push({ state, read });
+    for (const { state, style, chase, flight, rebound, read } of cases) {
         for (let i = 0; i < 8; i++)
             for (let j = 0; j < 12; j++) {
                 const parts = {};
@@ -63,9 +72,12 @@
                     poster: state === 'poster',
                     entrance: j / 11,
                     progress: j / 11,
-                    heavy: j % 2 === 0,
+                    heavy: !!read || j % 2 === 0,
+                    read,
+                    distance: read ? (i % 2 ? 183 : 264) : undefined,
+                    chase, flight, rebound, fall: j / 11,
                     crowned: false,
-                    reduce: !style,
+                    reduce: read ? j % 2 === 0 : !style,
                 });
                 let a = x.getImageData(0, 0, 480, 480).data;
                 let sizes = [];
@@ -85,7 +97,7 @@
                     }
                     if (s >= 66) sizes.push(s);
                 }
-                if (sizes.length !== 1) gaps.push([state, style, i, j, sizes]);
+                if (sizes.length !== 1) gaps.push([state, read || style, i, j, sizes]);
                 n++;
             }
     }

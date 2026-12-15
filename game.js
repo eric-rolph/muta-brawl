@@ -172,11 +172,26 @@ function render() {
     drawPortraits();
     if (mode !== 'circuit') GarageArt();
 }
+function grudgePlan(slot, short = false) {
+    if (slot.endsWith('Arm'))
+        return (short ? 'Parry/dodge → ' : 'Parry or evade the stolen swing, then land a ') +
+            (slot === 'LeftArm' ? 'Chase jab' : 'Chase heavy');
+    if (slot === 'Tail') return 'Parry the stolen swing';
+    if (slot.endsWith('Leg')) return 'Evade the stolen rush';
+    return Circuit.goal(slot);
+}
+function grudgeOffer(g) {
+    if (!g) return '';
+    const former = Duel.trait(g.slot, g.element);
+    return `<span class="grudge-note"><b>Grudge · Your old ${former.name}</b>
+        ${grudgePlan(g.slot)} and win to start the next bout at full meter.</span>`;
+}
 function select() {
     const r = data.run,
         n = league.level,
         fighter = league.player;
-    const { enemy, style, amount, elite } = league.rival(route);
+    const { enemy, style, amount, elite, handoff } = league.rival(route);
+    const option = r?.handoff && league.rival(1).handoff;
     const link = Fusion.pick(fighter, data.fusion);
     const clone = n === 6 && data.revenge && data.inheritance;
     const rivalLabel = clone ? 'Apex · ' + Echo.signatures[clone.signature].name : style;
@@ -190,7 +205,7 @@ function select() {
                     ? 'NEMESIS'
                     : 'BOSS'
                 : elite
-                  ? 'ELITE RIVAL'
+                  ? handoff ? 'GRUDGE' : 'ELITE RIVAL'
                   : 'RIVAL'
             : 'YOUR FIGHTER';
         const arrow = (str, dir) =>
@@ -214,6 +229,11 @@ function select() {
         ${btn('help', icon('keys') + 'How to play', 'link')}
     </div>
     <div class="versus" aria-hidden="true">${Lettering.vs()}</div>
+    ${option ? btn(handoff ? 'grudgeInfo' : 'grudge',
+        '<b>' + (handoff ? '✓ Grudge · ' : 'Pick grudge · ') + esc(option.name) +
+        (handoff ? '' : ' →') + '</b><span>' + grudgePlan(option.slot, true) + ' + win</span>',
+        'grudge-bill' + (handoff ? ' taken' : ''), 'title="Their ' + Duel.trait(option.slot, option.element).name +
+        ' came from you. Win the grudge for full meter next bout."') : ''}
     <div class="poster">${nameplate(fighter, 0)}
         <div class="start">${action('fight', Lettering.word('FIGHT!'), 'aria-label="Fight!"')}${n === 6 ? '<small>Prize &nbsp;' + coin(amount) + '</small>' : btn('compare', 'Prize ' + coin(amount) + ' · Compare', 'compare', 'title="Compare rivals and prizes"')}</div>
         ${nameplate(enemy, 1)}</div>
@@ -258,7 +278,7 @@ function projectGraft(donor, slot) {
     return { c, old, part, fusion: Fusion.pick(c, data.fusion) };
 }
 function graftForecast(offer, slots) {
-    if (!slots.length) return '<span class="route-genes">Perfect match · Charged special</span>';
+    if (!slots.length) return '<span class="route-genes">No new genes · Charge or +50</span>';
     const count = league.changedSlots().length;
     const rows = slots.map((slot) => {
         const element = offer.parts[slot].element;
@@ -308,7 +328,7 @@ function graftForecast(offer, slots) {
 function compareRivals(expanded = false) {
     if (league.level >= 6) return;
     const cards = [0, 1].map((i) => {
-        const { enemy, amount, style, elite } = league.rival(i);
+        const { enemy, amount, style, elite, handoff } = league.rival(i);
         const element = enemy.parts.Head.element;
         const finisher = Echo.signatures[style];
         const trait = Duel.echoTrait(element);
@@ -343,6 +363,7 @@ function compareRivals(expanded = false) {
                 ' · ' +
                 label +
                 '</span>' +
+                grudgeOffer(handoff) +
                 graftForecast(enemy, genes) +
                 '<b class="rival-choice-label">' +
                 (i === route ? '✓ Selected' : 'Select rival') +
@@ -391,6 +412,7 @@ function inspect(i) {
         esc(c.name),
         `<div class="line">${portrait(c, 115, !i)}<div><div class="stats">${stat('HP', hp) + stat('Power', Math.round(power * 100) + '%') + stat('Speed', Math.round(speed * 100) + '%')}</div>
     <p>${i ? info.style + ' · ' + Duel.scout(info.style) : 'Generation ' + c.generation + ' · ' + c.wins + ' wins · ' + c.losses + ' losses'}</p></div></div>
+    ${i ? grudgeOffer(info.handoff) : ''}
     ${i && Echo.signatures[info.style] ? '<p class="steal">Link an Echo and win to steal ' + Echo.signatures[info.style].name + ' as the last attack in this rival’s sequence. ' + Echo.signatures[info.style].description + '</p>' : ''}
     ${i && data.revenge ? '<p>Champion memory · ' + memories[data.memory] + ' · ' + Duel.memoryHint(data.memory) + '</p>' + learned() : ''}
     ${i ? '<p class="gold">' + (league.preview(route).length ? 'Take a gene · ' + league.preview(route).map(partName).join(' / ') : 'Matching genome · Bonus reward') + '</p>' : ''}
@@ -428,6 +450,7 @@ function goal() {
 function guide(title, stakes, actions) {
     const special = head(play?.duel.fighters[0].creature || league.player);
     const echo = !play || play.duel.echo;
+    const chase = !play || play.duel.rules >= 4;
     const move = (id, label, keys, pad, tip) =>
         `<div class="move-${id}"><dt>
             <span class="guide-keys">${keys.map((key) => '<kbd>' + key + '</kbd>').join('')}</span>
@@ -438,7 +461,7 @@ function guide(title, stakes, actions) {
             ${move('jab', 'Jab', ['J'], 'X', 'Hold for a combo.')}
             ${move('heavy', 'Heavy', ['K'], 'Y', 'Break guards. Faster after two jabs.')}
             ${move('guard', 'Guard', ['L'], 'LB', 'Hold to block. Tap late to parry.')}
-            ${move('dodge', 'Dodge', ['Space'], 'A', 'Dodge a heavy just before impact.')}
+            ${move('dodge', 'Dodge', ['Space'], 'A', chase ? 'Evade or chase a clean Heavy for 25.' : 'Dodge a heavy just before impact.')}
             ${echo ? move('echo', 'Echo', ['U'], 'RB', '40 meter. Hit the mark within 1.4s.') : ''}
             ${move('special', 'Special', ['I'], 'B', special.name + ' at full meter.')}
             ${move('walk', 'Move', ['A', 'D'], 'Stick', 'Move left or right, or close in automatically.')}
@@ -447,9 +470,12 @@ function guide(title, stakes, actions) {
     const tips = `
         <div id="guide-tips" hidden>
             <p><b>${play?.type === 'wild' ? 'Scavenge' : play && play.type !== 'circuit' ? 'Practice' : 'Circuit'}</b> ${goal()}</p>
+            ${chase ? '<p><b>Chase</b> Land a clean Heavy. Tap Dodge during the hit for 25 meter, then tap Jab to stay close and recover 10 meter or Heavy to slam them away. A wall rebound deals 8 more damage. Later rivals can read a repeated follow-up. Switch punches when warned. At ESCAPE, save the meter or chase without punching. The rival spends 60 meter and leaves an opening.</p>' : ''}
+            ${chase ? '<p><b>Grudge</b> If an elite takes a part you shed, pick the Grudge on the poster. Complete their challenge and win to start your next fight with a full special meter.</p>' : ''}
             ${echo ? '<p><b>Echo</b> Replay your last three jabs and heavies or a borrowed sequence once per bout. Call after a parry or stagger, then hit the mark. Boost the reaction by matching the donor’s head element to your left arm for jabs or right for heavies.</p>' : ''}
             <p><b>Counter</b> A parry powers up your next hit. See Rival Parry or Rival Dodge? Stop after two jabs. Strike when OPEN appears.</p>
-            <p><b>Footwork</b> Dodge forward to slip behind. Clear marked ground or dodge on impact. Stay in the green gap for both Aftershock pulses.</p>
+            ${chase ? '<p><b>Habits</b> On Arcade and Brutal, elites and the boss can read two parries or two evades. Dodge the twin palms. Parry the tracking sweep. Mixing defenses, triggering a fusion or linking an Echo clears the pattern before they commit.</p>' : ''}
+            <p><b>Footwork</b> Dodge forward to slip behind. Clear marked ground or dodge on impact. Stay in the green gap for both Aftershock pulses. On Arcade and Brutal, dodge late from inside Acid Wake or Ghost Step for a clean opening. If you walk out, expect Viper’s Lash or Phantom’s parry.</p>
             <p><b>${special.name}</b> ${special.description}</p>
             <p><b>At the bell</b> Higher health percentage wins.</p>
             <p class="guide-alt">Arrow keys and D-pad also move. Menu starts or pauses a bout.</p>
@@ -559,7 +585,7 @@ function rewindLabel(source, from) {
 }
 // Practice branches own their input history. Every retry starts from the
 // original recording, even if the last attempt outlasted the recorded KO.
-function rewindBout(source, tick, rematch = false) {
+function rewindBout(source, tick, rematch = false, response = null) {
     const prefix = FightTape.branch(source, tick);
     if (!prefix) return;
     const spec = FightTape.spar(prefix);
@@ -569,7 +595,7 @@ function rewindBout(source, tick, rematch = false) {
             ...spec,
             pair: prefix.pair.map((c) => Creature.fromData(c)),
             rematch,
-            branch: { source, tick },
+            branch: { source, tick, response },
         },
         prefix
     );
@@ -604,6 +630,10 @@ function start(type = 'circuit', spec = {}, saved = null) {
         opt.borrowed = league.recording(donor);
     }
     opt.rules ??= saved || type === 'spar' || type === 'pit' ? 1 : Duel.currentRules;
+    if (type === 'circuit' && !saved) {
+        const g = league.rival(route).handoff;
+        if (g) opt.grudge = g.slot;
+    }
     const tape = new FightTape(type, [a, b], opt, spec.venue || league.level, spec, saved);
     const duel = new Duel(a, b, {
         ...opt,
@@ -628,6 +658,8 @@ function start(type = 'circuit', spec = {}, saved = null) {
         parries: 0,
         evades: 0,
         hits: 0,
+        grudge: PART_TYPES.includes(opt.grudge) && Circuit.goal(opt.grudge) ? opt.grudge : null,
+        bounty: false,
         stylePoints: { pressure: 0, power: 0, defense: 0, elusive: 0, special: 0 },
         taken: {},
         boosted: false,
@@ -647,6 +679,7 @@ function start(type = 'circuit', spec = {}, saved = null) {
         <div class="meter${!i && duel.echo ? ' threshold' : ''}"><div id="meter${i}"></div></div>
         <div class="sub"><span>${head(f.creature).name}</span> <b id="status${i}"></b></div>
         ${!i && duel.echo ? EchoUI.panel(duel.echo) : ''}
+        ${i && play.grudge ? '<div id="grudge"></div>' : ''}
         <div class="combo" id="combo${i}"></div></div>`
         )
         .join('')}
@@ -700,7 +733,9 @@ function start(type = 'circuit', spec = {}, saved = null) {
             play.combo = play.parries = play.evades = play.hits = 0;
             play.taken = {};
             const state = duel.fighters[0].state;
-            const message =
+            const response = spec.branch.response;
+            const key = response && { guard: 'Guard', dodge: 'Dodge', jab: 'Jab', heavy: 'Heavy' }[response.key];
+            const message = response ? 'Tap ' + key + ' now' :
                 state === 'hurt'
                     ? 'Recovering from hit'
                     : ['windup', 'strike', 'special'].includes(state) && duel.echo?.ready
@@ -712,7 +747,7 @@ function start(type = 'circuit', spec = {}, saved = null) {
                     (tape.tick / 60).toFixed(1) +
                     's · ' +
                     message +
-                    ' · Press any fight control</div>'
+                    (response ? ' · Practice only' : ' · Press any fight control') + '</div>'
             );
         }
         hud();
@@ -729,6 +764,17 @@ function music() {
 }
 function impact(e) {
     play.drill?.onEvent(e);
+    const branch = play.spec.branch;
+    if (!play.recovering && branch?.response && play.tape.tick <= branch.tick + 48)
+        play.corrected ||= FightTape.corrected(branch.response, e, play.duel);
+    const completed = play.grudge && !play.bounty && play.duel.grudgeReady && Circuit.earned(play.grudge, e);
+    if (completed) play.bounty = true;
+    if (completed || (play.grudge && !play.bounty && e.grudge && e.type !== 'windup')) {
+        play.grudgeUntil = play.duel.remaining - 2.3;
+        play.grudgeStep = play.bounty ? 'Grudge complete! Win for full meter next bout.'
+            : play.duel.grudgeReady ? 'Countered! Now ' + Circuit.goal(play.grudge).toLowerCase() + '.'
+            : 'Missed it! ' + grudgePlan(play.grudge, true) + ' on the next try.';
+    }
     if (!play.recovering) Ring.event(e);
     // Weight harder, rarer moves so every fighting style can be remembered.
     const points = play.stylePoints;
@@ -746,9 +792,20 @@ function impact(e) {
         if (['break', 'hit'].includes(e.type)) play.hits++;
     } else {
         if (e.type === 'evade') play.evades++;
-        if (e.damage) play.taken[e.move] = (play.taken[e.move] || 0) + e.damage;
+        if (e.damage) {
+            const key = e.read === 'parry' ? 'Twin palms' : e.read === 'evade' ? 'Sweep' : e.move;
+            play.taken[key] = (play.taken[key] || 0) + e.damage;
+        }
     }
     if (play.recovering) return;
+    if (e.type === 'chase' || e.type === 'wall' || (e.chase && ['hit', 'break'].includes(e.type)))
+        window.Score?.chase?.(audio, e);
+    if (e.type === 'escapeReady' || (e.type === 'windup' && e.read)) {
+        for (const i of [0, 1]) audio.playTone({
+            freq: i ? 410 : 690, endFreq: i ? 265 : 510, type: 'triangle',
+            duration: 0.11, gain: 0.62, delay: i * 0.084,
+        });
+    }
     if (e.type === 'reversal') {
         for (const i of [0, 1])
             audio.playTone({
@@ -827,7 +884,17 @@ function hud() {
                 .filter(Boolean)
                 .join(' · ')
         );
-        textAt('combo' + i, f.combo > 1 ? f.combo + ' HIT!' : '');
+        const broken = i === 1 && duel.remaining > duel.readBrokenUntil && f.combo <= 1;
+        textAt('combo' + i, broken ? 'READ BROKEN!' : f.combo > 1 ? f.combo + ' HIT!' : '');
+        if (i) $('#combo1').classList.toggle('read-broken', broken);
+    }
+    const faceOff = play.grudge && !duel.grudgeReady;
+    const answer = play.grudge === 'Tail' ? 'Parry' : play.grudge?.endsWith('Leg') ? 'Dodge' : 'Parry or dodge';
+    if (play.grudge) {
+        textAt('grudge', play.bounty ? '✓ Grudge' : faceOff
+            ? answer + ' · ' + Duel.trait(play.grudge, rival.genes[play.grudge]).name
+            : Circuit.goal(play.grudge));
+        $('#grudge').classList.toggle('met', play.bounty);
     }
     const call =
         intro > 0.48
@@ -885,19 +952,19 @@ function hud() {
     if (
         type === 'circuit' &&
         intro <= 0 &&
-        !tip &&
+        !tip && !faceOff &&
         Echo.signatures[duel.style] &&
         duel.echo &&
         !duel.echo.spent
     )
         tip = 'Link an Echo and win to steal ' + Echo.signatures[duel.style].name + '!';
-    if (type === 'circuit' && !tip && you.link) tip = you.link.name + ' · ' + you.link.desc;
+    if (type === 'circuit' && !tip && you.link && !faceOff) tip = you.link.name + ' · ' + you.link.desc;
     if (duel.echo) EchoUI.update(duel);
     // Use the live counter and mark states. A fixed-duration coaching message
     // can linger into the very punish window it asks the player to wait for.
     if (type !== 'replay' && intro < 0) {
         if (duel.echo?.mark) tip = EchoUI.hint(duel, false);
-        else if (rival.openFor > 0 && !rival.parry && !rival.buff)
+        else if (rival.openFor > 0 && !rival.parry && !rival.invincible && !rival.buff)
             tip = duel.brains[1]?.testing
                 ? 'Open! Hit back now. You fooled your Nemesis.'
                 : 'Open! Hit back now.';
@@ -929,8 +996,47 @@ function hud() {
             ' · ' +
             (reversal.cursor === 2 ? 'Dodge or parry the last hit!' : 'Dodge or parry to stop both!');
     }
-    if (duel.remaining > duel.breakUntil && !rival.intent && !rival.reading && !duel.echo?.mark)
+    if (duel.remaining > duel.breakUntil && !rival.openFor && !rival.intent && !rival.reading && !duel.echo?.mark)
         tip = 'Reversal broken!' + (rival.state === 'hurt' ? ' Hit back now.' : '');
+    const chase = duel.canChase && !duel.pendingChase;
+    const dashing = you.state === 'chase' || duel.pendingChase;
+    const punchQueued = dashing && ['jab', 'heavy'].includes(duel.buffer?.key);
+    if (type !== 'replay' && type !== 'pit') {
+        if (play.grudge && (intro > 0.1 || (!tip && !play.bounty)))
+            tip = (faceOff ? grudgePlan(play.grudge, true) : Circuit.goal(play.grudge)) +
+                ' and win for a full meter next bout.';
+        if (!tip && data.guide && duel.rules >= 4 && you.meter >= Duel.chaseCost)
+            tip = 'Land Heavy, then tap Dodge to chase for 25 meter.';
+        if (play.grudge && duel.remaining > play.grudgeUntil && !duel.echo?.mark && !rival.intent && !rival.openFor)
+            tip = play.grudgeStep;
+        if (rival.state === 'windup' && rival.attack?.read)
+            tip = rival.attack.read === 'parry'
+                ? 'They read your parries! Dodge (Space) as the bar fills.'
+                : 'Sweep tracks dodges! Tap Guard (L) as the bar fills.';
+        if (rival.state === 'windup' && rival.attack?.fang)
+            tip = 'Lash! Parry at the end of the bar or dodge.';
+        if (chase)
+            tip = 'Dodge (Space) to chase · 25 meter';
+        if (dashing) tip = duel.buffer?.key === 'jab' ? 'Jab queued · Stay close'
+            : duel.buffer?.key === 'heavy' ? 'Heavy queued · Slam'
+            : 'Jab (J) to stay close or Heavy (K) to slam!';
+        if (duel.chaseRead && (chase || dashing)) {
+            const safe = duel.chaseRead === 'jab' ? 'Heavy (K)' : 'Jab (J)';
+            tip = chase ? 'Dodge (Space) → ' + safe + ' · 25 meter'
+                : duel.buffer?.key === duel.chaseRead ? 'They read it! Switch to ' + safe
+                : punchQueued ? safe + ' queued' : 'Switch to ' + safe + '!';
+        }
+        if (duel.escapeReady) {
+            tip = chase ? 'Escape ready! Save 25 or chase without punching.'
+                : punchQueued ? 'Tap Guard to cancel your punch!'
+                : 'Baited! Wait for OPEN before punching.';
+        } else if (rival.openFor > 0 && (rival.invincible || rival.parry) && !rival.buff)
+            tip = 'Wait for OPEN to hit back!';
+        if (faceOff && rival.state === 'windup' && rival.attack?.grudge) {
+            const name = Duel.trait(play.grudge, rival.genes[play.grudge]).name;
+            tip = answer + ' your old ' + name + ' as the bar fills!';
+        }
+    }
     if (duel.hazard) tip = duel.hazard.hint;
     if (play.drill) tip = play.drill.hint();
     if (Pad.touch)
@@ -945,9 +1051,21 @@ function hud() {
             .replace('Press I', 'Press B')
             .replace('Tap L', 'Tap LB');
     textAt('hint', after ? '' : tip);
+    $('#hint').classList.toggle('chase-tip', type !== 'replay' && !!(chase || dashing));
     if (type !== 'pit') {
         for (const el of document.querySelectorAll('[data-key]')) {
             const k = el.dataset.key;
+            const follow = dashing && (k === 'jab' || k === 'heavy');
+            const offer = k === 'dodge' && chase;
+            const bait = punchQueued && duel.escapeReady && k === 'guard';
+            const unsafe = !!follow && !!(duel.escapeReady || duel.chaseRead === k);
+            el.classList.toggle('scouted', unsafe);
+            el.classList.toggle('chase-open', !!(offer || bait || (follow && !unsafe)));
+            if (offer || follow || bait) {
+                const remaining = offer ? 1 - you.age / Duel.chaseWindow
+                    : duel.pendingChase ? 1 : 1 - you.progress;
+                el.style.setProperty('--left', remaining);
+            }
             el.classList.toggle(
                 'ready',
                 (k === 'special' && you.meter === 100) ||
@@ -959,7 +1077,7 @@ function hud() {
             );
             el.classList.toggle(
                 'spent',
-                (k === 'dodge' && you.dodgeCooldown > 0) || (k === 'echo' && duel.echo?.spent)
+                (k === 'dodge' && !chase && you.dodgeCooldown > 0) || (k === 'echo' && duel.echo?.spent)
             );
             el.classList.toggle('held', [...pressed.values()].includes(k));
         }
@@ -1142,6 +1260,11 @@ function settle() {
     }
     if (p.type === 'pit') settlePit(p);
 }
+function playCorrection(corrected) {
+    return corrected
+        ? '<p class="grudge-win">✓ ' + corrected + ' · Practice goal met</p>'
+        : '<p class="grudge-win missed">Missed the counter · Retry moment to try again</p>';
+}
 function post() {
     if (play.type === 'replay') {
         exitReplay();
@@ -1183,10 +1306,17 @@ function post() {
         special: 'Watch their meter. Save a dodge for their special.',
         burn: 'Sidestep the attack that ignites you.',
         poison: 'Dodge the venom strike to avoid poison.',
+        'Twin palms': 'Two parries drew a guard crusher. Dodge as the pink tell fills.',
+        Sweep: 'They followed your dodge. Try a parry as the pink tell fills.',
+        'Acid Wake': duel.style === 'Viper' && duel.rules >= 4 && duel.difficulty >= 1
+            ? 'Dodge from the acid just before impact. If you ran clear, parry the Lash.'
+            : 'Run clear of the acid or dodge at impact.',
         'Ghost Step':
             duel.inheritance?.signature === 'Phantom'
                 ? 'The clone uses a copy. Guard to block it or run clear for a longer opening.'
-                : 'Run beyond the stripe or dodge late. The original slash pierces guard.',
+                : duel.rules >= 4 && duel.difficulty >= 1
+                    ? 'Dodge from inside the stripe just before impact, or run clear and wait out the parry.'
+                    : 'Run beyond the stripe or dodge late. The original slash pierces guard.',
         Aftershock: 'Move into the green gap and stay for both pulses. One dodge won’t cover both.',
     };
     const feedback = hurt
@@ -1196,13 +1326,14 @@ function post() {
         summary(time, combo, parries) +
         (duel.echo?.recap ? '<small class="echo-recap">' + esc(duel.echo.recap) + '</small>' : '');
     if (type === 'spar' && p.spec.branch) {
-        const { source, tick } = p.spec.branch;
+        const { source, tick, response } = p.spec.branch;
         const [you, foe] = p.fromHp;
         const retry = (offset, label, cls) =>
             '<button class="' + cls + '" data-offset="' + offset + '">' + label + '</button>';
         modal(
             won ? 'Practice win' : 'Practice loss',
             report +
+                (response ? playCorrection(p.corrected) : '') +
                 '<p class="spar-note">Took over at ' +
                 (tick / 60).toFixed(1) +
                 's · Started with ' +
@@ -1225,7 +1356,7 @@ function post() {
             button.onclick = () => {
                 audio.unlock();
                 const target = Number(button.dataset.offset) ? FightTape.rewindPoint(source, tick) : tick;
-                rewindBout(source, target, p.spec.rematch);
+                rewindBout(source, target, p.spec.rematch, target === tick ? response : null);
             };
         }
         dialog.querySelector('[data-offset="0"]').focus();
@@ -1275,18 +1406,25 @@ function post() {
             '',
             true
         );
-    else
+    else {
+        const turn = duel.reason === 'forfeit' ? null : FightTape.missedTurn(data.replay);
         modal(
             p.result.busted ? 'Run over' : 'One life left',
             report +
                 stats +
-                feedback +
+                (turn ? btn('retryRead', turn.label + ' · Practice at ' + (turn.tick / 60).toFixed(1) + 's',
+                    'outline takeover') : feedback) +
                 `<p>${lossAdvice(p.result)}</p>
         ${duel.reason !== 'forfeit' ? `<p class="spar-note">Practice for free. Start from the bell or rewind to a moment when you can still act.</p>` : ''}
         <div class="actions rematch">${btn('home', p.result.busted ? 'New run' : 'Back to circuit', 'outline')}${duel.reason !== 'forfeit' ? (p.result.busted ? action('spar-record', 'Spar again') : btn('spar-run', 'Free spar', 'outline')) : ''}${duel.reason !== 'forfeit' ? btn(p.result.busted ? 'rewind-record' : 'rewind-run', rewindLabel(data.replay), 'outline takeover') : ''}${p.result.busted ? btn('train', 'Drills', 'outline') : action('fight', 'Rematch')}</div>`,
             'loss-result',
             true
         );
+        if (turn) dialog.querySelector('[data-act=retryRead]').onclick = () => {
+            audio.unlock();
+            rewindBout(data.replay, turn.tick, !p.result.busted, turn);
+        };
+    }
 }
 function lossAdvice(result) {
     if (result.busted)
@@ -1321,12 +1459,16 @@ function draft() {
     const medalSlot = final && d.options.find((k) => league.challenge(k)?.earned);
     const rivals = next > 6 ? [] : [league.rival(0, next)];
     if (next < 6) rivals.push(league.rival(1, next));
+    const missed = r.route === 1 && r.handoff?.part.type;
+    const charge = d.bounty ? '<p class="grudge-win">✓ Grudge won · Full meter next bout</p>'
+        : missed ? '<p class="grudge-win missed">Grudge missed · Needed ' +
+            grudgePlan(missed, true) + ' for full meter</p>' : '';
     if (!d.options.length) {
-        const last = r.wins === 5;
+        const last = r.wins === 5 || d.bounty;
         modal(
             'Perfect match',
             `<div class="center">${portrait(r.fighter, 180, true, 'victory')}
-            ${EchoUI.reward(d, r)}
+            ${charge}${EchoUI.reward(d, r)}
             ${nextTell(true)}${chimeraStatus()}<p>You beat ${esc(d.enemy.name)} in ${d.time}s. All seven genes match.</p>
             <p class="gold">+${coin(d.amount)} · Pot ${coin(r.pot)}</p>
             <p>${last ? 'Take your final prize and 50 bonus credits.' : 'Start the next bout with a full special meter or add 50 credits to your pot.'}</p>
@@ -1345,7 +1487,7 @@ function draft() {
     modal(
         'Take a gene',
         `<div class="line outcome">Beat ${esc(d.enemy.name)} in ${d.time}s · ${d.combo} hit combo · ${d.parries} ${d.parries === 1 ? 'parry' : 'parries'}${d.activations ? ' · ' + d.activations + (d.activations === 1 ? ' fusion' : ' fusions') : ''} <b class="end gold">+${coin(d.amount)}</b></div>
-    ${EchoUI.reward(d, r)}
+    ${charge}${EchoUI.reward(d, r)}
     ${rivals.length ? '<div class="next-match"><small class="forecast">Up next &nbsp; ' + rivals.map(({ enemy, style, elite, amount }) => (elite ? 'Elite ' : '') + esc(enemy.name) + ' · ' + (Echo.signatures[style] ? 'Steal ' + Echo.signatures[style].name : style) + ' ' + coin(amount)).join(' &nbsp; / &nbsp; ') + '</small>' + nextTell(true) + '</div>' : cloneForecast()}
     ${chimeraStatus()}
     ${shared ? `<p class="shared-fusion"><b>Any graft · ${first.name} Lv ${first.rank}</b> ${first.desc}</p>` : ''}
@@ -1363,6 +1505,7 @@ function draft() {
                           : 'Needs ') +
                       part.element +
                       ' donor';
+            const passed = league.handoff(k);
             const returning = league.entrant.parts[k].element === part.element;
             const plan = league.challenge(k);
             let projection = '';
@@ -1376,7 +1519,8 @@ function draft() {
                 'graft-' + k,
                 `<span class="${part.element}">${part.element} · ${partName(k)}${projection}</span>
         <span class="part-proof ${part.element}" aria-hidden="true"><canvas width="304" height="260" data-part="${k}" data-kind="${part.element}"></canvas>${portrait(c, 138)}</span><strong>${t.name}</strong><span>${t.description}</span>${returning ? '<small class="restored">Restores ' + esc(league.entrant.name) + '’s trait</small>' : ''}
-        <small class="lost-trait"><b>Lose ${former.name}</b> · ${former.description}</small>
+        <small class="lost-trait"><b>${passed ? esc(passed.name) + ' gets your ' : 'Lose '}${former.name}</b> · ${former.description}</small>
+        ${passed ? '<small class="grudge-tag">Grudge · ' + grudgePlan(k, true) + ' and win for full meter next bout</small>' : ''}
         <small class="stat-delta">${deltas(r.fighter, c)}</small>
         ${move ? '<small class="arm-bonus ' + part.element + '">' + pairBonus + '<br>' + move + ' · ' + trait.name + ' ' + trait.amount + ' → ' + trait.boosted + '</small>' : ''}
         ${fusion && !shared ? `<small class="gold">${fusion.name} · Lv ${fusion.rank}<br>${fusion.desc}</small>` : ''}`,
@@ -1446,6 +1590,11 @@ document.addEventListener('click', (e) => {
                 dialog.querySelector('[data-act="bothElite"]').focus({ preventScroll: true });
             }
             break;
+        case 'grudge':
+            if (!route && data.run?.handoff) cycle(1, 1);
+            $('[data-act=fight]').focus();
+            break;
+        case 'grudgeInfo':
         case 'compare':
             compareRivals();
             break;

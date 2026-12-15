@@ -440,14 +440,26 @@
         const kind = parts.Head.element;
         const armKind = parts.RightArm.element;
         const form = punchForm[armKind] || punchForm.Normal;
-        const power = heavy && pose.move !== 'special' && action !== 'special';
-        const release = power ? (armKind === 'Cybernetic' ? 0.88 : 0.785) : 0.84;
+        const pursuit = pose.chase && (action === 'windup' || action === 'strike');
+        const read = heavy && (action === 'windup' || action === 'strike') && pose.read;
+        const palms = read === 'parry';
+        const sweep = read === 'evade';
+        const power = heavy && !pursuit && !palms && !sweep && pose.move !== 'special' && action !== 'special';
+        const release = pursuit ? 0.63 : palms ? 0.79 : sweep ? 0.71
+            : power ? (armKind === 'Cybernetic' ? 0.88 : 0.785) : 0.84;
         const launch = action === 'windup' ? ease((p - release) / (1 - release)) : 0;
         const recovery = power && impact ? followThrough(armKind, clamp((p - 0.15) / 0.85)) : null;
         const hit = recovery ? recovery.hit : impact ? 1 - ease((p - 0.15) / 0.85) : launch;
         let load = ease(p * 1.85);
         if (power && armKind === 'Cybernetic') load = 0.62 * ease(p * 4) + 0.38 * ease((p - 0.44) * 6);
         const coil = action === 'windup' ? load * (1 - launch) : 0;
+        // The two elite attacks keep their tells across every graft. Open the
+        // arms high before the clap, tuck the lead foot in before a low pivot.
+        const open = palms ? coil : 0;
+        const clap = palms ? hit : 0;
+        const tuck = sweep ? coil : 0;
+        const kick = sweep ? hit : 0;
+        const pivot = tuck + kick;
         const wind = power ? coil : 0;
         const arc = power && action === 'windup' ? Math.sin(launch * Math.PI) : 0;
         const special = action === 'special' || pose.move === 'special' ? hit : 0;
@@ -459,6 +471,18 @@
         const hurt = action === 'hurt' ? 1 - ease(p) : 0;
         const down = action === 'ko' ? ease(p * 1.45) : 0;
         const dodge = action === 'dodge' ? Math.sin(p * Math.PI) : 0;
+        // Put the chest ahead of the feet, then brake into the next swing.
+        // Both attacks leave the same low stance but travel in opposite arcs.
+        const drive = action === 'chase' ? 1 - ease((p - 0.66) / 0.34) : 0;
+        const push = drive && !pose.reduce ? Math.sin(p * Math.PI * 1.5) * drive : 0;
+        const upper = pursuit && !heavy ? hit : 0;
+        const spike = pursuit && heavy ? hit : 0;
+        const loadHigh = pursuit && heavy ? coil : 0;
+        const loadLow = pursuit && !heavy ? coil : 0;
+        const follow = pursuit && impact ? ease(p * 3.6) * hit : 0;
+        const flight = action === 'hurt' ? pose.flight || 0 : 0;
+        const fall = flight * clamp(pose.fall || 0);
+        const rebound = flight * clamp(pose.rebound || 0);
         const cheer = action === 'victory' ? 0.88 + 0.12 * Math.cos(t * 9) : 0;
         const running = action === 'run';
         const gait = running ? approach(kind, t) : null;
@@ -506,7 +530,8 @@
             wind * form.lean -
             coil * 0.47 -
             hurt * 0.61 -
-            dodge * 0.93;
+            dodge * 0.93 + drive * 0.67 + loadLow * 0.61 - loadHigh * 0.22 + rebound * 0.66 -
+            kick * 1.22;
         const crouch = brace * 0.39 + coil * 0.42 + hit * 0.21 + dodge * 0.73 - erupt * 0.44;
         const bob =
             (gait ? gait.rise : inhale * 0.086) +
@@ -516,7 +541,9 @@
             crouch +
             cheer * 0.28 +
             wind * form.level +
-            (recovery?.rise || 0);
+            (recovery?.rise || 0) -
+            drive * (kind === 'Toxic' ? 0.81 : 0.63) + push * 0.12 - loadLow * 0.25 + loadHigh * 0.62 +
+            upper * 0.56 - spike * (0.12 + follow * 0.35) + open * 0.55 - tuck * 0.43 - kick * 0.63;
         const torsoZ = 2.59 + bob;
         const units = height / 6.29;
         const span = (pose.distance ?? Infinity) / units;
@@ -531,7 +558,10 @@
             erupt * 0.29 +
             (recovery?.turn || 0) +
             wind * form.turn +
-            (gait?.tilt || 0);
+            (gait?.tilt || 0) +
+            drive * (kind === 'Volcanic' ? 0.36 : 0.54) + loadLow * 0.34 - loadHigh * 0.28 -
+            upper * 0.29 + spike * 0.41 - flight * 0.23 + rebound * 0.48 +
+            tuck * 0.51 - kick * 0.29 + clap * 0.17;
         const torsoX = Math.min(lean + sway * 0.06, span / 2 - 2.54 - pitch * 0.55);
 
         ctx.save();
@@ -577,14 +607,39 @@
             const side = near ? -1 : 1;
             const gene = near ? parts.RightLeg : parts.LeftLeg;
             const width = bias ? rest.spread * bias : 0;
-            const foot = side * (0.77 + width + 0.55 * stride + hit * 0.19 + 0.24 * wind - 0.32 * settle);
+            const foot = side * (0.77 + width + 0.55 * stride + hit * 0.19 + 0.24 * wind - 0.32 * settle)
+                + drive * (near ? -1.04 : 0.25) + side * (spike * 0.36 + push * 0.22)
+                + flight * (near ? 0.35 : 0.94) - rebound * 1.1 + side * open * 0.46
+                + (near ? -0.65 * pivot : -0.61 * tuck + kick * Math.min(3.42, span - 2.45));
             const ground =
-                0.94 + Math.max(0, side * lift * 0.5) + (gait?.hop || 0) + (near ? 0 : wind * 0.18);
-            const twist = stride * side * 0.39 - lean * 0.075;
+                0.94 + Math.max(0, side * lift * 0.5) + (gait?.hop || 0) + (near ? 0 : wind * 0.18) +
+                drive * (near ? (gene?.element === 'Toxic' ? 0.72 : 0.37) : 0.04) +
+                (near ? push * (gene?.element === 'Volcanic' ? 0.15 : 0.34) : 0) +
+                (near ? upper * 0.36 : loadHigh * 0.55 + tuck * 0.39 + kick * 0.31) +
+                flight * (near ? 0.24 : 0.61) - fall * 0.18;
+            const twist = stride * side * 0.39 - lean * 0.075 +
+                (near ? drive * 0.88 + upper * 0.45 : -0.49 * flight - kick * 1.05);
             const hipX = torsoX * 0.78 + side * 0.45,
                 hipZ = torsoZ - 0.53;
             const dx = hipX - foot,
                 dz = hipZ - ground;
+            // One short crescent off the heel, fading as the leg retracts.
+            if (!near && kick && !pose.reduce && gene && !gene.isSevered) {
+                const trail = impact ? 1 - ease(p * 2.54) : kick;
+                ctx.save();
+                ctx.translate(foot, -ground);
+                ctx.globalAlpha *= trail;
+                ctx.scale(trail, trail);
+                for (const [color, drop] of [['#171820', 1.85], ['#ff5637', 1.65], ['#fff3c9', 1.41]]) {
+                    ctx.beginPath();
+                    ctx.moveTo(0.56, 0.13);
+                    ctx.quadraticCurveTo(-0.42, drop, -3.41, 0.97);
+                    ctx.quadraticCurveTo(-1.11, 0.84, 0, -0.14);
+                    ctx.fillStyle = color;
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
             sprite(
                 gene,
                 near ? 14 : 15,
@@ -603,7 +658,7 @@
         function arm(near) {
             const gene = near ? parts.RightArm : parts.LeftArm;
             const tile = near ? 3 : 6;
-            const swing = near === Boolean(heavy) ? hit - rush - venom - erupt : 0;
+            const swing = sweep ? 0 : near === Boolean(heavy) ? hit - rush - venom - erupt : clap;
             const preload = near === Boolean(heavy) ? coil : 0;
             const anchorX = torsoX + (near ? -0.94 : 0.94) + swing * (near ? 1.12 : 0.16);
             const anchorZ = torsoZ + 0.65 + swing * 0.19;
@@ -683,6 +738,19 @@
                 handX += recovery.reach;
                 handZ += recovery.height;
             }
+            if (near) {
+                handX -= 2.64 * drive + 0.21 * push + 1.49 * upper + loadHigh * 0.48 + flight * 1.46;
+                handZ += drive * 0.55 + loadHigh * 3.35 + loadLow * 1.12 + spike * 0.92 -
+                    (heavy ? 2.37 * follow : 0) + fall * 1.52;
+                handX -= open * 1.39 + clap * 0.15 + tuck * 0.82 + kick * 2.14;
+                handZ += open * 1.45 - clap * 0.68 - tuck * 0.42 - kick * 0.21;
+            } else {
+                handX += drive * 0.15 + flight * 0.74 - rebound * 1.28;
+                handZ += drive * 0.25 - loadLow * 0.98 + upper * 1.29 + (heavy ? 0 : follow * 0.86) -
+                    spike * 0.64 + flight * 0.72 + fall * 0.83;
+                handX += open * 0.54 + tuck * 0.26 - kick * 0.19;
+                handZ += open * 1.28 + clap * 0.59 + tuck * 0.36 + kick * 0.91;
+            }
             if (bias) {
                 handX += (near ? rest.rearX : rest.leadX) * bias;
                 handZ += (near ? rest.rearZ : rest.leadZ) * bias;
@@ -706,19 +774,40 @@
                 sprite(gene, cell, ax + w * 0.46, az + h * 0.46, Math.atan2(-w, -h), 1, scale, 1.52);
             }
 
+            // Trace the back of the glove, leaving the leading edge and face clear.
+            if (pursuit && swing && !pose.reduce && gene && !gene.isSevered) {
+                const length = impact ? 1 - ease(p * 1.8) : swing;
+                if (length) {
+                    ctx.save();
+                    ctx.translate(handX, -handZ);
+                    ctx.scale(length, heavy ? -length : length);
+                    ctx.globalAlpha *= length;
+                    for (const [offset, color] of [[0.19, '#171820'], [0.09, '#63dfcf'], [0, '#fffcdb']]) {
+                        ctx.beginPath();
+                        ctx.moveTo(0.56 + offset, -0.08);
+                        ctx.quadraticCurveTo(0.25 + offset, 2.71, heavy ? -3.34 : -1.91, 3.12);
+                        ctx.quadraticCurveTo(-0.46 + offset, 2.33, -0.31, 0.13);
+                        ctx.fillStyle = color;
+                        ctx.fill();
+                    }
+                    ctx.restore();
+                }
+            }
             bone(tile, anchorX, anchorZ, elbowX, elbowZ, 1.17);
             bone(tile + 1, elbowX, elbowZ, handX, handZ, 1.04);
             const size = 1.04 + swing * 0.16 + (near ? wind * 0.09 + (intro?.size || 0) : 0);
             sprite(
                 gene,
-                tile + 2,
+                palms && open + clap > 0.25 ? 8 : tile + 2,
                 handX,
                 handZ,
                 -0.28 -
                     brace * 0.57 +
                     swing * 0.29 -
                     cheer * 0.76 +
-                    (near ? wind * form.roll + (recovery?.roll || 0) + (intro?.roll || 0) : -0.21 * wind),
+                    (near ? -open * 0.86 + clap * 0.28 + pivot * 0.83 : -open * 0.45 - clap * 0.38) +
+                    (near ? wind * form.roll + (recovery?.roll || 0) + (intro?.roll || 0) +
+                        drive * 0.84 - loadHigh * 1.2 + spike * 0.85 : -0.21 * wind - upper * 1.26),
                 size,
                 size,
                 1.05
@@ -736,7 +825,7 @@
             stride * (tail === 'Volcanic' ? 0.09 : 0.21) -
             hit * 0.24 +
             coil * 0.21 -
-            (gait?.hop || 0) * 0.46;
+            (gait?.hop || 0) * 0.46 + drive * 0.33 + fall * 0.31 + kick * 0.54;
         sprite(
             parts.Tail,
             2,
@@ -767,9 +856,10 @@
             wind * (armKind === 'Volcanic' ? -0.12 : armKind === 'Toxic' ? 0.09 : 0) +
             pitch * 0.43 -
             hurt * 0.24 -
-            cheer * 0.19;
+            cheer * 0.19 - drive * 0.12 - upper * 0.13 + fall * 0.17;
         const faceX = Math.min(span * 0.5 - 2.08, torsoX + 0.38 + pitch * 0.71 + venom * 0.48 + rush * 0.45);
-        const faceZ = torsoZ + 1.67 + inhale * 0.039 - brace * 0.08 - rush * 0.65;
+        const faceZ = torsoZ + 1.67 + inhale * 0.039 - brace * 0.08 - rush * 0.65 -
+            drive * 0.51 - spike * 0.25 - tuck * 0.48;
         const blink = down || intro?.close || hurt > 0.56 || (!impact && !pose.reduce && t % 4.9 > 4.79);
         sprite(parts.Head, blink ? 12 : 0, faceX, faceZ, nod, 1, 1 + 0.016 * inhale);
         sprite(
