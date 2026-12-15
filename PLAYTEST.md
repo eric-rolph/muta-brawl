@@ -11,6 +11,33 @@ Judge the game as a short, single-player arcade fighter. A verdict should explai
 5. Report the build, platform, controls, sessions, clear failures, score out of ten, reasoning and proposed fixes. A score should describe the experience. Passing this list carries no points.
 6. After fixes, try the original sequence again and play a fresh run. Invite a second reviewer who has not seen the first verdict. Feed their findings back into the next review.
 
+## India ink review
+
+The two Echo 24 ratings below apply to the previous presentation. The illustrated edition keeps its combat rules. A separate AI reviewer tested visual direction, sound, fight feedback and small-screen usability in offline Chrome. After the sixth pass, a second AI critic reviewed the game without seeing the first score. Their scores cover presentation and combat feel. The second critic excluded audio and full-run balance.
+
+| Pass | Score | Observed issue and response |
+| --- | --- | --- |
+| First illustrated build | 6.5 | A Pit style displaced both fighters’ health bars. Scoped the selector, capped camera zoom on short displays and gave the away fighter alternate ink colors. |
+| Second pass | 8 | A yellow heading disappeared into the victory banner. The winner now wears the crown. The graft screen now pairs close-ups with hybrid previews on desktop. Help and Pause show the move list first. |
+| Third pass | 9 | The jab shared the kick drum’s low end. Raised its pitch, added headroom and lowered the music briefly on contact. Fitted the landscape move list to a 568 × 320 viewport. |
+| Fourth pass | 9 | A different six-bout recording still had a single over-range sample. Lowered the level feeding the score and effects. Gave all four species different footwork, weight shifts and heavy windups, including hybrid stances. |
+| Fifth pass | 9.5 | The arms still returned to guard along similar paths. Changed each follow-through, including a two-stage piston return and a rising uppercut. Initialized the noise gain before scheduling the envelope to avoid a single loud sample. |
+| Sixth pass | 10 | In live Chrome bouts the reviewer distinguished four heavy attacks and both frog/tiger arm swaps through the return to guard. A seeded six-bout, 48 kHz mono render peaked at −9.05 dBFS with no clipped samples. The scripted fights retained their timings and outcomes. |
+| Independent review | 8.8 | A phone prompted for keyboard shortcuts and a ghost miss appeared over a successful jab. Touch now uses action names. A miss is labeled on the double, and ordinary misses after the link are silent on screen. |
+| Independent retest | 9.2 | Both issues were resolved. Six fighting stances distinguished rivals with shared heads. The reviewer suggested a signature gesture during the face-off to make their tactics apparent sooner. |
+| Final independent review | 9.4 | Slugger’s glove clash and Flurry’s double jab read at normal speed. The reviewer checked the other four entrances in a sequence of stills. Switching rapidly and starting immediately both worked. No further material issue was reported. |
+| First reviewer, final build | 10 | The first reviewer added the second critic’s checks. Touch labels and linked reactions passed. They started all six fights mid-gesture. Reduce motion held the poster still at four checkpoints. |
+
+The two judgments are recorded separately. They reflect automated browser play and review of captures, without a human panel or physical device study.
+
+To repeat the layout checks with Chrome and Python Playwright installed, run `python scripts/art.py`. Add the path to a standalone HTML file to check the distributable. The script checks all 64 art layers against the rig’s crop bounds, samples 3,840 poses for separated limbs, then checks the four main screens, help, the art preference, keyboard labels, pause, rotation and resume. Run `python scripts/controls.py` to check that recorded moves on the HUD follow a change from touch to keyboard, simulated gamepad and back. Also check the following in play.
+
+- Pick Thorn against Sludge or Knuckles against another tiger. Follow the away palette from the match poster into the ring, cross through the fighter with Dodge and verify the cyan indicator follows the player.
+- Turn down motion, switch to the Blender fighters, and restart the page. Verify both preferences persist. Flip the art back on a saved replay.
+- Clear a circuit. On the first victory, compare the printed body part, the new fighter and the outgoing trait. On the final victory, check the title, crown and payout before entering Nemesis.
+- For this release an automated offline test with seed 987 completed 18 fights and three crowns. Replaying the earlier 15 HP loss as practice ended in a 38 HP win with no changes to career state. The browser checks also exercised an interrupted Echo and a title comparison after reloading.
+- The highlight reel uses scripted game inputs at 60 simulation steps per second, captured at 30 frames per second. It shows one full opening fight and selected moments from the other five arenas. The separate rewind clip shows the end of a loss followed by a second attempt in practice.
+
 ## Challenges
 
 - Follow a real loss into the practice offered on the result card. Compare the exact fighters, equipment, donor, venue and difficulty. Apply the suggested counter there, then in a real rematch. Verify that sparring never charges a life or changes any reward.
@@ -85,9 +112,9 @@ The two reviewers are AI agents. They used Chrome, real game inputs, time-steppe
 | Echo 23 | — | 10 | Showed the actual destination time on every rewind button because an opening can be much earlier than five seconds |
 | Echo 24 | 10 | 10 | Reviewed release. Both agents verified the standalone file byte for byte |
 
-### Release assessment
+### Echo 24 assessment
 
-Both reviewers gave the final game their strongest recommendation within the scope of a compact solo arcade fighter. The first reviewer lost a fifth fight to Brimstone, then replayed that route decision, picked Zero and took Servo into a successful defense. The second reviewer’s Bolt recording offered a jump from 20.7 seconds to 6.1 seconds. It was a longer step back than expected, but it let the fighter guard in time. Both reviewers checked that the button labels reflected the actual destinations.
+Both reviewers gave Echo 24 their strongest recommendation within the scope of a compact solo arcade fighter. The first reviewer lost a fifth fight to Brimstone, then replayed that route decision, picked Zero and took Servo into a successful defense. The second reviewer’s Bolt recording offered a jump from 20.7 seconds to 6.1 seconds. It was a longer step back than expected, but it let the fighter guard in time. Both reviewers checked that the button labels reflected the actual destinations.
 
 Return players will eventually recognize the five styles even in a new order. The first reviewer suggested testing an opponent that changes tactics after a missed Echo. The second noted that fighters can briefly overlap at the midpoint of a dodge. A human playtest should check how easily players track that crossing, whether they learn to time the reversals without help, and how often they choose another title defense.
 

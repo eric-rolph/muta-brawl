@@ -18,6 +18,12 @@ node scripts/standalone.js Muta-Brawl.html
 
 All game assets are local. The hosted HTTPS version retains the site's Cloudflare analytics. The standalone build omits analytics. No account, external game service or runtime package installation is required.
 
+## Fighter art and venues
+
+The Circuit opens on a fight poster. Use the arrows beside either name to change the matchup. Pick **Compare** for the prize, fighting style and possible grafts. The portraits use the same parts as the fighter in the ring. Rivals with a matching head get a second ink palette, including their matching limbs. A cyan marker follows your fighter through a side switch. Each rival gives a brief tell on the poster. For example, Sentinel brings the gloves up and Viper dips before lunging. You can start immediately. In the ring the rival’s stance shows their fighting style. A grafted head changes how the fighter moves. The right arm changes how they wind up their heavy. A springing frog can throw a mechanical straight or an overhead volcanic smash without changing the timing window.
+
+The six stops are Laundry Heights, Pier 08, Cinder Mill, Last Express, Catfish Alley and Crown Gate. **Settings → Fighter art** switches between the illustrated India ink fighters and the original Blender renders. The setting is saved locally. Both use the same attacks and replays. **Reduce motion** turns off the poster gestures, camera shake, moving background details and impact particles.
+
 ## Controls
 
 Use the onscreen buttons, a keyboard, or a standard-mapped gamepad. The gamepad labels below use Xbox-style button names. Press a controller button to wake it up in your browser.
@@ -35,11 +41,11 @@ Use the onscreen buttons, a keyboard, or a standard-mapped gamepad. The gamepad 
 | Take over a replay | T | X | In an individual replay, switch to free practice at the current frame |
 | Pit boost | Space | A | Grant your pick up to 60 meter once per wager |
 
-The cyan marker tracks you when fighters switch sides. At the bell the higher percentage of health wins. **Practice** has seven guided drills and free sparring. The last drill teaches the timing for Crownquake. Watch for **RIVAL PARRY** against Flurry. Stop after the second jab, let the gold guard expire, then attack at **OPEN**. In the final fight, move into the green gap through both pulses of Aftershock.
+At the bell the higher percentage of health wins. **Practice** has seven guided drills and free sparring. The last drill teaches the timing for Crownquake. Watch for **RIVAL PARRY** against Flurry. Stop after the second jab, let the gold guard expire, then attack at **OPEN**. In the final fight, move into the green gap through both pulses of Aftershock.
 
 ## Echo
 
-Select **Echo** beneath your fighter’s name to choose a donor. Start with Thorn. Hold Jab, switch to Heavy after two jabs, then watch the three slots under your meter. Once you have 40 meter, try to parry or stagger your rival. Press **U** to replay your last three swings, even ones that missed. A close summon can slip behind the opponent if there's space. At range, the double lunges forward. It commits to that spot, so a fast rival can escape.
+Select **Echo** beneath your fighter’s name to choose a donor. Start with Thorn. Hold Jab, switch to Heavy after two jabs, then watch the three slots under your meter. On touch screens those slots show Jab and Heavy. Once you have 40 meter, try to parry or stagger your rival. Press **U** to replay your last three swings, even ones that missed. A close summon can slip behind the opponent if there's space. At range, the double lunges forward. It commits to that spot, so a fast rival can escape.
 
 Keep fighting while the double swings. Land a clean hit within 1.4 seconds of its mark to trigger one reaction. A guard, dodge or armored attack can waste the summon. Check the floor before you spend the meter. Sometimes saving 100 for a special is better.
 
@@ -104,12 +110,18 @@ The tests use Node’s built-in test runner. The Cloudflare workflow also checks
 | `circuit.js`, `tape.js` | Run progression, reward settlement, champion memory and deterministic input replay |
 | `genetics.js`, `economy.js` | Creature and save formats, roster, breeding and wallet |
 | `game.js`, `echo-ui.js`, `builds.js`, `garage.js`, `controller.js` | Screen flow, player input, loadouts, splicing and side modes |
+| `ink-heads.js`, `ink-body.js`, `lettering.js`, `poster.js` | Character contours, hand-lettered paths, alternate poses and printed paper layers |
+| `main.css`, `garage.css`, `guide.css` | Match poster, fight interface, roster, tickets and move list |
 | `beasts.js`, `scene.js`, `venues.js` | Articulated character animation, effects, camera and original Canvas environments |
 | `theater.js`, `theater.css` | Synchronized playback of two championship bouts |
 | `audio.js`, `score.js` | Web Audio effects and six original adaptive arrangements |
 | `combat.js` | Original simulator retained for compatibility and its regression tests. The playable modes use `Duel` |
 
-## Blender assets
+## Artwork
+
+The Canvas drawings use separate layers for the jaw, blinking eyes, upper and lower limbs, and tail. Each print is cached at two resolutions, one for the ring and one for the poster. Both sets follow the same bind poses as the sculpted assets. The illustrated scenes are painted once per size and venue, with a separate pass for movement. A local seeded generator keeps the scenery independent of combat rolls.
+
+### Blender assets
 
 `art/sculpt.py` builds the four species and renders the 4×4 transparent WebP atlases consumed by the browser. Run only in a dedicated Python environment, since the generator creates fresh Blender scenes. The shipped atlases were rendered with Blender 5.3.1 through its Python module.
 

@@ -4,14 +4,8 @@ function createRing(world, { replay = false } = {}) {
     const ctx = world.getContext('2d');
     const bg = document.createElement('canvas'),
         g = bg.getContext('2d');
-    const palettes = [
-        ['#181446', '#6536a6', '#f65797', '#ffb96c', '#fc3a78', '#44eaff'],
-        ['#090d34', '#154988', '#32989b', '#d8ff96', '#0ff5af', '#d7fa3b'],
-        ['#301338', '#973260', '#ef5340', '#ffc653', '#ff8729', '#ffe064'],
-        ['#0a1546', '#324cb8', '#57cbfc', '#a7fafb', '#37caff', '#e672ff'],
-        ['#1f0a34', '#571b87', '#bf2195', '#ff91a4', '#e13bea', '#7afbff'],
-        ['#110d29', '#53185a', '#d82951', '#ff8e4a', '#ff364a', '#ffd456'],
-    ];
+    let cover = null,
+        previews = [];
     let w,
         h,
         floor,
@@ -19,7 +13,6 @@ function createRing(world, { replay = false } = {}) {
         high,
         pixel,
         key,
-        accent,
         now = 0;
     let fx = [],
         shake = 0,
@@ -36,11 +29,6 @@ function createRing(world, { replay = false } = {}) {
         for (let i = 0; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1]);
         c.closePath();
         c.fill();
-    }
-    function grad(y, y2, ...colors) {
-        const a = g.createLinearGradient(0, y, 0, y2);
-        colors.forEach((color, i) => a.addColorStop(i / (colors.length - 1), color));
-        return a;
     }
     function glow(c, x, y, r, color, amount = 1) {
         const a = c.createRadialGradient(x, y, 0, x, y, r);
@@ -59,184 +47,19 @@ function createRing(world, { replay = false } = {}) {
         c.stroke();
     }
 
-    function paint(level) {
-        const rand = Circuit.random(756 * level);
-        const [night, sky, haze, gold, pink, blue] = palettes[level - 1];
-        accent = blue;
-        const top = floor - 0.076 * h,
-            u = Math.min(w / 1260, h / 648);
-        fill(g, grad(0, top, night, sky, haze, gold), 0, 0, w, h);
-        for (let i = 0; i < 180; i++) {
-            const x = rand() * w,
-                y = rand() * top * 0.56;
-            fill(g, '#fff9', x, y, 1 + rand(), 1 + rand());
-        }
-        if (level > 1 && window.Venues) {
-            Venues.paint(g, level, w, h, top, u, rand, palettes[level - 1]);
-        } else {
-            skyline(rand, top, u, night, gold, pink, blue);
-        }
-        arena(rand, top, u, blue, pink, gold);
-    }
-    function skyline(rand, top, u, night, gold, pink, blue) {
-        const sy = top * 0.58,
-            sr = Math.min(top * 0.33, w * 0.19);
-        const sx = w * 0.5;
-        glow(g, sx, sy, sr * 1.9, gold, 0.52);
-        g.save();
-        g.beginPath();
-        g.arc(sx, sy, sr, 0, Math.PI * 2);
-        g.clip();
-        const sun = grad(sy - sr, sy + sr, '#fff2bb', gold, pink);
-        fill(g, sun, sx - sr, sy - sr, 2 * sr, sr);
-        for (let j = 0; j < 10; j++)
-            fill(g, sun, sx - sr, sy + (j * sr) / 10, 2 * sr, sr * (0.095 - j * 0.006));
-        g.restore();
-        for (let i = 0; i < 30; i++) {
-            const x = rand() * w,
-                y = rand() * top * 0.8,
-                l = rand() * 0.26 * w;
-            poly(g, '#ffebf215', x, y, x + l, y - 3, x + l * 0.65, y + rand() * 8, x - 45, y + 5);
-        }
-        for (let layer = 0; layer < 3; layer++) {
-            const color = ['#43255b59', '#241b58a0', '#151333'][layer];
-            for (let x = -50; x < w;) {
-                const bw = (24 + rand() * 55 + layer * 15) * u;
-                const y =
-                    top *
-                    (0.94 -
-                        (0.15 + rand() * 0.55) *
-                            (1 - Math.sin((Math.PI * x) / w) * 0.53) *
-                            (1 - layer * 0.14));
-                fill(g, color, x, y, bw, top - y);
-                fill(g, color, x + bw * 0.15, y - bw * 0.16, bw * 0.6, bw * 0.16);
-                fill(g, '#10102f44', x, y, bw * 0.42, top - y);
-                const edge = x > w / 2 ? x : x + bw - 1;
-                fill(g, pink + '80', edge, y, 1, top - y);
-                if (rand() < 0.6) {
-                    const a = x + bw * 0.28,
-                        b = y - rand() * bw;
-                    fill(g, color, a, b, 2, y - b);
-                    glow(g, a, b, 7, pink);
-                    fill(g, '#fff', a, b, 2, 2);
-                }
-                const lamp = rand() < 0.52 ? blue : gold;
-                for (let j = y + 6 * u; j < top; j += 9 * u) {
-                    if (rand() > 0.86) continue;
-                    for (let k = x + 4 * u; k < x + bw - 4 * u; k += 8 * u) {
-                        if (rand() > 0.54) fill(g, lamp + (rand() > 0.78 ? '8a' : '30'), k, j, 4 * u, 3 * u);
-                    }
-                }
-                if (rand() < 0.3) fill(g, blue + 'b0', x + 5 * u, y + 5 * u, 2.6 * u, bw * 0.9);
-                x += bw + u * (rand() * 12 - 1);
-            }
-        }
-        // Hanging power cables, watchtowers and floodlights.
-        for (const side of [1, -1]) {
-            g.save();
-            if (side < 0) {
-                g.translate(w, 0);
-                g.scale(-1, 1);
-            }
-            for (let i = 0; i < 4; i++) {
-                g.beginPath();
-                g.moveTo(0, top * (0.18 + i * 0.03));
-                g.quadraticCurveTo(w * 0.14, top * (0.45 + i * 0.11), w * (0.32 + i * 0.035), -10);
-                g.strokeStyle = '#161333';
-                g.lineWidth = i === 3 ? 3 : 1.6;
-                g.stroke();
-            }
-            const x = 0.063 * w,
-                y = top * 0.38;
-            fill(g, '#13112c', x - 7 * u, y, 14 * u, top - y);
-            g.translate(x, y);
-            g.rotate(-0.27);
-            poly(
-                g,
-                grad(22, top, '#c1ecff40', '#a2b7ff00'),
-                -46 * u,
-                0,
-                47 * u,
-                0,
-                180 * u,
-                top,
-                -65 * u,
-                top
-            );
-            fill(g, '#14112c', -52 * u, -27 * u, 104 * u, 54 * u);
-            const neon = side === 1 ? blue : pink;
-            for (let i = -2; i <= 2; i++)
-                for (let j = -1; j <= 1; j++) {
-                    glow(g, i * 19 * u, j * 16 * u, 32 * u, neon, 0.65);
-                    fill(g, '#fff7ed', i * 19 * u - 6 * u, j * 16 * u - 4 * u, 12 * u, 8 * u);
-                }
-            g.restore();
-        }
-        fill(g, grad(top * 0.5, top, '#22104400', night + 'bb'), 0, top * 0.5, w, top * 0.5);
-    }
-    function arena(rand, top, u, blue, pink, gold) {
-        // A crowd of small horned silhouettes, hand lights and a steel crash barrier.
-        for (let i = 0; i < w / (10 * u); i++) {
-            const x = rand() * w,
-                y = top - (18 + rand() * 68) * u;
-            g.save();
-            g.translate(x, y);
-            g.scale(u, u);
-            const col = rand() < 0.5 ? '#141330' : '#211842';
-            poly(g, col, -17, 110, -13, 13, -6, 9, -9, -9, -3, -4, 4, -4, 10, -9, 7, 8, 15, 15, 19, 110);
-            const d = rand() < 0.5 ? 1 : -1;
-            line(g, col, 6, 10 * d, 19, 22 * d, 4, 24 * d, -10);
-            if (rand() < 0.4) {
-                const l = rand() < 0.5 ? pink : blue;
-                glow(g, 24 * d, -20, 20, l, 0.6);
-                line(g, l, 3.5, 24 * d, -10, 28 * d, -30);
-            }
-            if (rand() < 0.32) fill(g, gold, 0, 2, 4, 1.5);
-            g.restore();
-        }
-        fill(g, '#100e28', 0, top - 15 * u, w, 15 * u);
-        const rail = g.createLinearGradient(0, 0, w, 0);
-        rail.addColorStop(0, blue);
-        rail.addColorStop(0.5, '#ffe4fc');
-        rail.addColorStop(1, pink);
-        g.shadowBlur = 12;
-        g.shadowColor = pink;
-        fill(g, rail, 0, top - 11 * u, w, 3 * u);
-        g.shadowBlur = 0;
-        for (let i = 0; i < w; i += 100 * u) fill(g, '#130d2d', i, top - 14 * u, 9 * u, 11 * u);
-        fill(g, grad(top, h, '#58406e', '#31214c', '#100e27', '#0a091d'), 0, top, w, h - top);
-        for (let i = -16; i < 17; i++)
-            line(g, '#110d287a', 1.6, w / 2 + (i * w) / 16, top, w / 2 + (i * w) / 6, h);
-        for (let i = 0; i < 8; i++) fill(g, '#110d2855', 0, top + (i * i + 1) * u * 4, w, 1.8);
-        g.save();
-        g.translate(w / 2, floor);
-        g.scale(1, 0.155);
-        for (const r of [253, 260, 380]) {
-            g.beginPath();
-            g.arc(0, 0, r * u, 0, Math.PI * 2);
-            g.strokeStyle = '#dbadfc33';
-            g.lineWidth = (r === 253 ? 3 : 9) * u;
-            g.stroke();
-        }
-        for (let j = 0; j < 2; j++) glow(g, (j ? 1 : -1) * 0.31 * w, 0, w * 0.27, j ? pink : blue, 0.34);
-        g.restore();
-        for (let i = 0; i < 390; i++)
-            fill(g, '#ffe4fc1c', rand() * w, top + rand() * (h - top), rand() * 13 * u, rand() * 2 * u);
-        fill(g, grad(0, h, '#0d0c26b0', '#16123900', '#0d0c2600', '#0c0b22fa'), 0, 0, w, h);
-    }
-
-    function ground(x, y, size, shade) {
+    function ground(x, y, size) {
         ctx.save();
         ctx.translate(x, y);
-        ctx.scale(1, 0.14);
-        glow(ctx, 0, 0, size * 0.69, shade, 0.55);
-        glow(ctx, 0, 0, size * 0.6, '#070319');
-        ctx.fillStyle = '#0a061bbb';
+        ctx.scale(size / 260, size / 260);
+        ctx.fillStyle = '#15151ed9';
         ctx.beginPath();
-        ctx.ellipse(0, 0, size * 0.38, size * 0.21, 0, 0, Math.PI * 2);
+        ctx.ellipse(-6, 0, 102, 10, 0, 0, Math.PI * 2);
         ctx.fill();
+        poly(ctx, '#15151eaa', -114, 2, -43, -4, 74, -6, 99, -4, 19, 3, 54, 6, -148, 6, -86, 2);
+        poly(ctx, '#15151eaa', -123, 12, 72, 5, 60, 9);
         ctx.restore();
     }
+
     function start(venue, battle, reduced, dt) {
         w = world.clientWidth;
         h = world.clientHeight;
@@ -253,7 +76,15 @@ function createRing(world, { replay = false } = {}) {
             world.width = bg.width = Math.round(w * pixel);
             world.height = bg.height = Math.round(h * pixel);
             g.scale(pixel, pixel);
-            paint(venue);
+            g.save();
+            if (battle) {
+                cover = null;
+                Venues.paint(g, venue, w, h, floor, Math.min(w / 1260, h / 648), Circuit.random(756 * venue));
+            } else {
+                cover = Poster.paint(g, w, h, pixel);
+                previews = [];
+            }
+            g.restore();
         }
         now += dt;
         ctx.setTransform(pixel, 0, 0, pixel, 0, 0);
@@ -261,31 +92,50 @@ function createRing(world, { replay = false } = {}) {
         if (shake > 0 && !reduced)
             ctx.translate(Math.sin(now * 150) * shake, Math.cos(now * 120) * shake * 0.6);
         const pan = battle ? (600 - center) * scale * 0.24 : 0;
-        const padding = battle ? 0.085 * w : 2;
-        ctx.drawImage(bg, -padding + pan, -2, w + padding * 2, h + 4);
-        if (!reduced)
-            for (let i = 0; i < 48; i++) {
-                const x = (i * 191 + now * (7 + (i % 9))) % w;
-                const y = floor - ((i * 389 + now * (19 + (i % 11))) % (floor * 0.82));
-                ctx.globalAlpha = 0.4 + 0.34 * Math.cos(now * 3 + i);
-                fill(ctx, i % 2 ? accent : '#ffc588', x, y, 1.5 + (i % 3), 2);
-            }
-        ctx.globalAlpha = 1;
+        const padding = battle ? 0.085 * w : 0;
+        ctx.save();
+        ctx.translate(-padding + pan, 0);
+        ctx.scale(1 + (padding * 2) / w, 1);
+        ctx.drawImage(bg, 0, 0, w, h);
+        if (battle && !reduced && Venues.animate)
+            Venues.animate(ctx, venue, w, h, floor, Math.min(w / 1260, h / 648), now);
+        ctx.restore();
         return true;
     }
-    function preview(venue, player, enemy, reduce, dt) {
+    function preview(venue, player, enemy, reduce, dt, style) {
         if (!start(venue, false, reduce, dt)) return;
+        const mobile = w < 720 && h > w;
+        const size = Math.min(mobile ? 0.764 * w : 0.649 * w, h * (mobile ? 0.845 : 1.155));
+        const faceY = (mobile ? 0.33 : 0.408) * h;
+        // Close-ups hold a poster pose, with the jaws, arms and eyes still live.
         [player, enemy].forEach((c, i) => {
-            const spread = w < 720 ? 0.244 : 0.242;
-            const x = w * (0.5 + (i ? spread : -spread));
-            ground(x, floor, high, i ? '#ff376b' : '#42daf9');
-            Beasts.draw(ctx, c, x, floor, high, !i, {
-                time: reduce ? 0 : now + i * 1.7,
+            const dir = i ? -1 : 1;
+            const faceX = w * (i ? 0.78 : 0.22);
+            const prev = previews[i];
+            // Procedurally rolled rivals can share an id across the two routes.
+            const identity = i ? [c.id, c.name, style].join('/') : c.id;
+            if (!prev || prev.c !== identity)
+                previews[i] = { c: identity, time: now, swap: !!prev };
+            const age = now - previews[i].time;
+            const punch = reduce || !previews[i].swap ? 0 : Math.max(0, 1 - age / 0.21) ** 3;
+            const x = faceX - dir * size * (0.062 + punch * 0.18);
+            ctx.save();
+            ctx.translate(x, faceY);
+            ctx.rotate(dir * (0.032 - punch * 0.1));
+            Beasts.draw(ctx, c, 0, size * 0.683, size, !i, {
+                poster: true,
+                entrance: i && !reduce ? (age - 0.1) / 0.86 : -1,
+                style: i ? style : null,
+                alternate: i && Beasts.alternate(player, enemy),
+                time: reduce ? 0 : now * 0.6 + i * 1.71,
+                reduce,
                 state: 'idle',
                 progress: 0,
                 crowned: venue === 6 && i === 1,
             });
+            ctx.restore();
         });
+        ctx.drawImage(cover, 0, 0, w, h);
     }
     function stamp(x, y, msg, color, size) {
         ctx.save();
@@ -295,7 +145,7 @@ function createRing(world, { replay = false } = {}) {
         ctx.textAlign = 'center';
         ctx.lineJoin = 'round';
         ctx.lineWidth = size * 0.21;
-        ctx.strokeStyle = '#100e28';
+        ctx.strokeStyle = '#171820';
         ctx.strokeText(msg, 0, 0);
         ctx.fillStyle = color;
         ctx.fillText(msg, 0, 0);
@@ -337,7 +187,7 @@ function createRing(world, { replay = false } = {}) {
         a.addColorStop(1, color + '88');
         fill(ctx, a, x - radius, 0, 2 * radius, floor);
         const y = floor + 12 * unit;
-        fill(ctx, '#100d29e0', x - radius, y - 25 * unit, 2 * radius, 25 * unit);
+        fill(ctx, '#171820e0', x - radius, y - 25 * unit, 2 * radius, 25 * unit);
         for (let j = -1; j < 16; j++) {
             const l = x - radius + ((j + (reduced ? 0 : (now * 2) % 1)) * radius) / 7;
             poly(
@@ -379,7 +229,7 @@ function createRing(world, { replay = false } = {}) {
             color,
             label
         );
-        fill(ctx, '#110d29', w / 2 - width / 2 - 2, base + 6, width + 4, 9);
+        fill(ctx, '#171820', w / 2 - width / 2 - 2, base + 6, width + 4, 9);
         fill(ctx, color, w / 2 - width / 2, base + 8, width * t, 5);
         if (!inside) stamp(w / 2, base + label + 18, zone.pulse ? 'STAY' : 'CLEAR', '#75ffbe', label * 0.77);
         else if (zone.direction || zone.safeCenter) {
@@ -609,7 +459,7 @@ function createRing(world, { replay = false } = {}) {
         ctx.translate(x, y);
         ctx.beginPath();
         ctx.arc(0, 0, radius + 3, 0, 2 * Math.PI);
-        ctx.fillStyle = '#100e28';
+        ctx.fillStyle = '#171820';
         ctx.fill();
         ctx.lineCap = 'round';
         ctx.beginPath();
@@ -674,7 +524,7 @@ function createRing(world, { replay = false } = {}) {
             : cast
               ? 'ECHO!'
               : miss
-                ? { range: 'TOO FAR', guard: 'BLOCKED', evade: 'DODGED', armor: 'ARMOR' }[e.reason]
+                ? { range: 'ECHO MISSED', guard: 'ECHO BLOCKED', evade: 'ECHO DODGED', armor: 'ECHO STOPPED' }[e.reason]
                 : e.type === 'echoMark'
                   ? 'MARKED'
                   : '';
@@ -726,7 +576,85 @@ function createRing(world, { replay = false } = {}) {
         ctx.restore();
     }
 
+    // Each hit opens with a white contact frame. The black edge and warm
+    // core then separate into dry slashes and little droplets of ink.
+    function strikeInk(x, y, e, t) {
+        const size = high * (e.heavy ? 0.4 : 0.267);
+        const guard = e.type === 'parry' || e.type === 'block';
+        const accent = guard ? '#39d3ce' : '#f04322';
+        const light = guard ? '#b6fff2' : '#ffcf32';
+        const ink = '#171820';
+        const k = 1 - (1 - t) ** 3;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.scale(size, size);
+        ctx.rotate(e.seed);
+        ctx.globalAlpha = Math.min(1, (1 - t) * 1.9);
+        for (let j = 0; j < 14; j++) {
+            ctx.rotate(0.4488);
+            const len = 0.42 + 0.55 * Math.sin(j * 11.45 + e.seed) ** 2 + (j % 5 === 1 ? 0.31 : 0);
+            const tip = len * (0.7 + k * 0.63);
+            const base = len * (k - 0.26);
+            const width = (0.03 + 0.076 * (j % 3 === 0 ? 1 : 0.4)) * (1 - t);
+            poly(
+                ctx,
+                j % 2 ? ink : accent,
+                base,
+                -width,
+                tip,
+                0,
+                base + width * 1.6,
+                width * 0.8,
+                base - width,
+                2 * width
+            );
+            poly(ctx, j % 3 ? light : '#fff9dc', base, -width * 0.45, tip * 0.87, 0, base, width * 0.52);
+            if (j % 2) {
+                const r = 0.013 + 0.021 * (1 - t);
+                ctx.fillStyle = j % 3 ? ink : light;
+                ctx.beginPath();
+                ctx.ellipse(tip + 0.04, -0.09, r * 1.3, r * 0.61, -0.28, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+        if (t < 0.51) {
+            ctx.scale(1 - t * 1.9, 1 - t * 1.9);
+            poly(
+                ctx,
+                '#fffbe7',
+                -0.66,
+                0,
+                -0.19,
+                -0.1,
+                -0.28,
+                -0.51,
+                0.02,
+                -0.19,
+                0.31,
+                -0.61,
+                0.2,
+                -0.11,
+                0.82,
+                -0.14,
+                0.25,
+                0.08,
+                0.31,
+                0.45,
+                0.02,
+                0.19,
+                -0.32,
+                0.6,
+                -0.21,
+                0.12
+            );
+        }
+        ctx.restore();
+    }
     function event(e) {
+        if (e.type === 'windup') {
+            fx = fx.filter((old) => !['parry', 'block', 'evade', 'hazardMiss'].includes(old.type));
+            return;
+        }
         if (e.type.startsWith('echo')) {
             if (e.type === 'echoWarning') return; // Live warning uses the simulation clock.
             if (e.signature && (e.type === 'echoStrike' || e.type === 'echoMiss')) {
@@ -736,7 +664,6 @@ function createRing(world, { replay = false } = {}) {
             if (e.type !== 'echoStrike') {
                 fx = fx.filter((old) => old.type !== 'echoMiss' && old.type !== 'echoMark');
             }
-            if (e.type === 'echoMiss' && fx.some((old) => old.type === 'echoReact')) return;
             fx.push({ ...e, life: 0 });
             return;
         }
@@ -778,6 +705,68 @@ function createRing(world, { replay = false } = {}) {
             }[e.type] || (heavy ? '#ffce33' : '#fff6ec');
         fx.push({ ...e, thump, label, color, life: 0, seed: Math.random() * 6, heavy });
     }
+    function affliction(f, x, y, reduced) {
+        // Edge bubbles and embers read by shape even in a mirror match.
+        const phase = reduced ? 0 : now;
+        const both = f.poison > 0 && f.burn > 0;
+        for (let i = 0; i < 6; i++) {
+            const t = (i * 0.43 + phase * 0.98) % 1;
+            const side = i % 2 ? -1 : 1;
+            const poison = f.poison > 0 && (!both || side === 1);
+            const k = (0.45 + 0.55 * Math.sin(i * 12 + 1) ** 2) * Math.sin(Math.PI * t);
+            ctx.save();
+            ctx.translate(
+                x + side * high * (0.275 + 0.07 * Math.sin(i + phase * 3)),
+                y - high * (0.055 + 0.61 * t)
+            );
+            const scale = high * 0.026 * k;
+            ctx.scale(scale, scale);
+            if (poison) {
+                ctx.beginPath();
+                ctx.arc(0, 0, 1, 0, Math.PI * 2);
+                ctx.strokeStyle = '#171820';
+                ctx.lineWidth = 0.5;
+                ctx.stroke();
+                ctx.fillStyle = '#abe135';
+                ctx.fill();
+                ctx.fillStyle = '#fffcc5';
+                ctx.beginPath();
+                ctx.arc(-0.28, -0.33, 0.34, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                ctx.rotate(0.2 * Math.sin(i * 3 + phase * 14));
+                poly(ctx, '#541927', -1, 0.32, -0.2, -2.66, 0.29, -1.12, 1.33, -1.77, 1, 1, 0, 1.52);
+                poly(ctx, '#f54920', -0.79, 0.36, -0.21, -2.06, 0.09, -0.56, 1, -1.3, 0.73, 0.85, 0.1, 1.23);
+                poly(ctx, '#ffe94b', -0.49, 0.44, -0.03, -0.71, 0.53, 0.58, 0, 1);
+            }
+            ctx.restore();
+        }
+    }
+    // A few low, broken arcs stay behind a sliding foot. Keep the upper
+    // half of the silhouette completely clear for the next attack.
+    function skid(x, size, direction, progress) {
+        ctx.save();
+        ctx.translate(x, floor);
+        const u = size / 250;
+        ctx.scale(direction * u, u);
+        ctx.globalAlpha *= Math.min(1, (1 - progress) * 2.5);
+        const travel = progress * (2 - progress);
+        for (let i = 0; i < 5; i++) {
+            const v = ((i * 11) % 5) / 5;
+            const start = 10 + v * 48;
+            const end = start + travel * (62 + v * 126);
+            const y = -4 - v * 8;
+            const col = i % 2 ? '#171820' : '#fff0c7';
+            poly(ctx, col, start, y, end, y - 11 * v, start + 10, y - 3);
+            const k = (1 - progress) * 8 + 2;
+            ctx.beginPath();
+            ctx.ellipse(end + 6, y - 5 - travel * 28 * v, k, k * 0.34, -0.52, 0, Math.PI * 2);
+            ctx.fillStyle = col;
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+
     function battle(venue, duel, reduced, dt, after) {
         if (!start(venue, true, reduced, dt)) return;
         const fighters = duel.fighters;
@@ -787,7 +776,9 @@ function createRing(world, { replay = false } = {}) {
         const min = Math.min(fighters[0].x, fighters[1].x, ghostX),
             max = Math.max(fighters[0].x, fighters[1].x, ghostX);
         // A small landscape replay needs room above the horns for attack tells.
-        const limit = replay ? (0.52 * h) / high : w < 720 ? 1.85 : 1.13;
+        const portrait = w < 720 && h > w;
+        const cap = replay ? 0.52 : portrait ? 0.305 : h < 500 ? 0.407 : h < 650 ? 0.438 : 0.467;
+        const limit = Math.min(h > w || w < 720 ? 1.94 : 1.13, (cap * h) / high);
         const target = Math.min(w / scale / (max - min + 364), limit);
         if (seek && !reduced) {
             zoom = target;
@@ -801,11 +792,16 @@ function createRing(world, { replay = false } = {}) {
         high *= zoom;
         const radius = (w * 0.5) / scale;
         center = Math.max(max + 174 - radius, Math.min(min - 174 + radius, center));
-        const unit = Math.max(0.72, high / 250),
+        const unit = Math.max(0.68, high / 250),
             px = (x) => w / 2 + (x - center) * scale;
         for (const f of fighters) {
             const x = px(f.x);
-            ground(x, floor, high, f.index ? '#ff376b' : '#42daf9');
+            ground(x, floor, high);
+            if (!reduced && f.state === 'dodge') skid(x, high, -Math.sign(f.dash), f.progress);
+            else if (!reduced && f.state === 'hurt' && Math.abs(f.vx) > 80)
+                skid(x, high, -Math.sign(f.vx), f.progress);
+            else if (!reduced && f.state === 'strike' && f.heavy && f.progress < 0.62)
+                skid(x, high * 0.78, f.facingRight ? -1 : 1, f.progress / 0.62);
         }
         if (echo?.warning) allyLane(echo.warning, px, unit, reduced);
         const cues = [];
@@ -828,7 +824,9 @@ function createRing(world, { replay = false } = {}) {
                 );
             Beasts.draw(ctx, f.creature, x, y, high, f.facingRight, {
                 time: now,
+                alternate: f.index && Beasts.alternate(fighters[0].creature, f.creature),
                 crowned: f.index === 1 && duel.style === 'Apex',
+                style: duel.brains[f.index]?.style,
                 state: f.state,
                 progress: after ? Math.min(1, after * 2.5) : f.progress,
                 heavy: f.heavy,
@@ -838,55 +836,82 @@ function createRing(world, { replay = false } = {}) {
             });
             if (f.shield > 0) mendShield(x, y, f.shield, unit, reduced);
             if (f.state === 'guard') {
-                const color = f.parry > 0 ? '#ffda49' : '#5decff';
+                const color = f.parry > 0 ? '#ffcf32' : '#63dfcf';
                 ctx.save();
                 ctx.translate(x, y - high * 0.46);
                 ctx.scale(front, 1);
                 ctx.beginPath();
                 ctx.arc(high * 0.015, 0, high * 0.55, -0.9, 0.9);
-                ctx.lineWidth = 6 * scale;
+                ctx.lineWidth = 9 * scale;
+                ctx.strokeStyle = '#171820';
+                ctx.stroke();
+                ctx.lineWidth = 5 * scale;
                 ctx.strokeStyle = color;
-                ctx.fillStyle = color + '26';
+                ctx.fillStyle = color + '2b';
                 ctx.stroke();
                 ctx.fill();
+                ctx.beginPath();
+                ctx.arc(high * 0.015, 0, high * 0.58, -0.67, 0.25);
+                ctx.lineWidth = 2 * scale;
+                ctx.strokeStyle = '#fff1cc';
+                ctx.stroke();
                 ctx.restore();
             }
-            const up = Math.max(h * 0.22, y - high - 11 * unit);
+            const up = Math.max(h * 0.22, y - high - 13 * unit);
+            const tellX = Math.max(74 * unit, Math.min(w - 74 * unit, x));
+            function attackStrip(width, label, color, alert) {
+                const half = (width * unit) / 2;
+                ctx.save();
+                ctx.translate(tellX, up);
+                poly(
+                    ctx,
+                    '#171820',
+                    -half,
+                    -26 * unit,
+                    half * 1.1,
+                    -28 * unit,
+                    half * 0.96,
+                    -19 * unit,
+                    half * 1.06,
+                    -20 * unit,
+                    half,
+                    10 * unit,
+                    -half,
+                    10 * unit,
+                    -half * 0.95,
+                    -8 * unit,
+                    -half * 1.1,
+                    -6 * unit
+                );
+                stamp(0, 0, label, color, 22 * unit);
+                fill(ctx, '#5f4543', -half, 4 * unit, half * 2, 5 * unit);
+                fill(ctx, alert, -half, 4 * unit, half * 2 * f.progress, 5 * unit);
+                ctx.restore();
+            }
             // Side identity follows the fighter through cross-ups and mirror bouts.
-            const side = f.index ? '#ff4376' : '#51f3ef';
+            const side = f.index ? '#ff6247' : '#63dfcf';
             const mark = Math.min(floor + high * 0.065, h * 0.812);
-            poly(ctx, side, x - 13 * unit, mark, x + 13 * unit, mark, x, mark + 9 * unit);
-            line(ctx, side, 3 * unit, x - 35 * unit, mark, x + 35 * unit, mark);
+            ctx.save();
+            ctx.translate(x, mark);
+            ctx.scale(unit, unit);
+            poly(ctx, '#171820', -34, -4, 41, -5, 34, 0, 14, 2, 0, 11, -14, 2, -42, 2);
+            if (f.index) poly(ctx, side, -27, -2, 34, -3, 12, 0, 0, 7, -12, 0);
+            else poly(ctx, side, -32, 0, -25, -2, 29, -2, 12, 0, 0, 7, -11, 0);
+            ctx.restore();
             cues.push(() => {
                 if (f.state === 'windup' && f.attack?.reversal) {
-                    fill(ctx, '#1d102e', x - 70 * unit, up - 25 * unit, 140 * unit, 25 * unit + 5);
-                    stamp(x, up, '↶ ' + f.move.toUpperCase() + '!', '#fdabfa', 22 * unit);
-                    fill(ctx, '#150d27', x - 70 * unit, up + 4, 140 * unit, 6);
-                    fill(ctx, '#ff77dc', x - 70 * unit, up + 4, 140 * f.progress * unit, 6);
-                } else if (f.intent) stamp(x, up, 'RIVAL ' + f.intent, '#ffda49', 20 * unit);
+                    attackStrip(133, '↶ ' + f.move.toUpperCase() + '!', '#ffafb9', '#ff527a');
+                } else if (f.intent) stamp(tellX, up, 'RIVAL ' + f.intent, '#ffda49', 20 * unit);
                 else if (f.reading || (f.openFor > 0 && f.parry))
-                    stamp(x, up, 'RIVAL PARRY', '#ffda49', 20 * unit);
+                    stamp(tellX, up, 'RIVAL PARRY', '#ffda49', 20 * unit);
                 else if (f.openFor > 0 && !f.buff) stamp(x, up, 'OPEN!', '#51f3ef', 23 * unit);
                 else if (power) {
-                    fill(ctx, '#150d27', x - 55 * unit, up - 25 * unit, 110 * unit, 25 * unit + 5);
-                    stamp(x, up, f.move === 'special' ? 'SPECIAL!' : 'HEAVY!', '#ffb03a', 23 * unit);
-                    fill(ctx, '#150d27', x - 55 * unit, up + 4, 110 * unit, 6);
-                    fill(ctx, '#ff5256', x - 55 * unit, up + 4, 110 * f.progress * unit, 6);
+                    attackStrip(103, f.move === 'special' ? 'SPECIAL!' : 'HEAVY!', '#ffcf32', '#ff5642');
                 } else if (f.state === 'windup' && f.index === 1 && f.move === 'jab') {
                     stamp(x, up, 'JAB', '#fff', 18 * unit);
                 } else if (f.buff > 0) stamp(x, up, 'POWER UP', '#ffda49', 19 * unit);
             });
-            if (f.poison > 0 || f.burn > 0) {
-                for (let i = 0; i < 7; i++)
-                    glow(
-                        ctx,
-                        x + Math.sin(i * 8 + now * 2) * high * 0.35,
-                        y - high * ((i * 0.25 + now * 0.7) % 0.7),
-                        high * 0.082,
-                        f.poison > 0 ? '#abff25' : '#ff791c',
-                        0.8
-                    );
-            }
+            if (f.poison > 0 || f.burn > 0) affliction(f, x, y, reduced);
         }
         for (const e of fx) if (e.type === 'finale') finaleImpact(e, px, unit, reduced, true);
         if (!reduced && after > 0 && after < 0.42) {
@@ -908,6 +933,9 @@ function createRing(world, { replay = false } = {}) {
                 x = px(e.x),
                 y = floor + e.y * scale;
             if (e.type.startsWith('echo')) {
+                // The reaction can outlast its burst. A later whiff from the
+                // same double cannot undo the link or cancel the player's hit.
+                if (e.type === 'echoMiss' && echo?.reacted && !e.signature) continue;
                 echoBurst(e, x, y, px(fighters[0].x), unit, reduced);
                 continue;
             }
@@ -936,23 +964,28 @@ function createRing(world, { replay = false } = {}) {
                 ctx.restore();
             }
             if (!reduced && e.thump && t < 0.24) {
-                const s = t / 0.24;
-                ctx.save();
-                ctx.translate(x, y);
-                ctx.rotate(e.seed);
-                ctx.globalAlpha = 1 - s;
-                for (let j = 0; j < 12; j++) {
-                    ctx.rotate(Math.PI / 6);
-                    const d = s * high * 0.45,
-                        l = (0.18 + 0.12 * Math.sin(j * 14)) * (e.heavy ? 1.5 : 1) * high;
-                    poly(ctx, j % 3 ? e.color : '#fff', d, 0, d + l, 0, d, high * 0.067 * (1 - s));
-                }
-                glow(ctx, 0, 0, high * 0.3, '#ffffff');
-                ctx.restore();
+                const f = fighters[e.target];
+                const front = f && e.type !== 'hazardHit' ? (f.facingRight ? 1 : -1) : 0;
+                strikeInk(x + front * high * 0.18, y, e, t / 0.24);
             }
             ctx.globalAlpha = Math.min(1, (0.72 - t) * 5);
-            const tx = Math.min(w - 58 * unit, Math.max(58 * unit, x + (x < w / 2 ? -1 : 1) * high * 0.22));
-            const ty = y - (34 + t * 96) * unit;
+            // Damage travels outside the exchange. Leave the air above each
+            // face free for the next windup, even during hitstop or a parry.
+            const affected = ['hit', 'break', 'block', 'tick', 'evade', 'hazardHit'].includes(e.type)
+                ? e.target
+                : e.source;
+            const owner = fighters[affected];
+            const dx = owner ? px(owner.x) : x;
+            const away = owner ? Math.sign(owner.x - fighters[1 - affected].x) : x < w / 2 ? -1 : 1;
+            let margin = 30 * unit;
+            if (e.label) {
+                ctx.font = 24 * unit + 'px Anton, Impact, sans-serif';
+                margin = Math.max(58 * unit, ctx.measureText(e.label).width * 0.5 + 9 * unit);
+            }
+            const tx = Math.max(margin, Math.min(w - margin, dx + away * high * (0.51 + 0.12 * t)));
+            const lane = e.type === 'tick' ? 0.28 : e.thump ? 0.48 : 0.69;
+            const ty = floor - high * (lane + 0.18 * t);
+
             if (e.type === 'hazardMiss') {
                 const rival = fighters[e.source];
                 if (rival.state === 'hurt' && t < 0.52)

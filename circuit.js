@@ -201,6 +201,7 @@
                 hunts: count(s.hunts),
                 difficulty: [0.75, 1, 1.2].includes(s.difficulty) ? s.difficulty : 1,
                 reduce: s.reduce === true,
+                sculpted: s.sculpted === true,
                 music: s.music !== false,
                 guide: s.guide !== false,
                 history: Array.isArray(s.history)

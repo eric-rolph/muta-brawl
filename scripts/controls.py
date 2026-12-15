@@ -62,8 +62,22 @@ def check(browser, game):
     expect_focus("rival-1")
     press(0)
     assert page.evaluate("route === 1 && !dialog.open")
-    assert not errors, errors
     print("Focus stayed visible across input changes. The gamepad selected the second rival.")
+
+    # Exercise the same recorded beats on three devices with the actual HUD.
+    page.locator('[data-act="fight"]').tap()
+    page.wait_for_function("Math.abs(play.duel.fighters[1].x - play.duel.fighters[0].x) < 350")
+    page.locator('[data-key="heavy"]').tap()
+    page.wait_for_function("document.querySelector('.beats i').textContent === 'Heavy'")
+    assert not page.locator('.controls kbd:visible').count()
+    page.keyboard.press("ArrowLeft")
+    page.wait_for_function("document.querySelector('.beats i').textContent === 'K'")
+    press(14)
+    page.wait_for_function("document.querySelector('.beats i').textContent === 'Y'")
+    page.locator('[data-key="jab"]').tap()
+    page.wait_for_function("document.querySelector('.beats i').textContent === 'Heavy'")
+    assert not errors, errors
+    print("Echo beats changed between touch, keyboard, gamepad and touch again.")
 
 
 if __name__ == "__main__":

@@ -14,14 +14,7 @@ const memories = {
 let league = new Circuit(wallet),
     data = league.data;
 audio.setMuted(wallet.isMuted());
-const places = [
-    'Neon Heights',
-    'The Spillway',
-    'Cinderworks',
-    'Arc Station',
-    'The Blacklight',
-    'Crown Tower',
-];
+const places = ['Laundry Heights', 'Pier 08', 'Cinder Mill', 'Last Express', 'Catfish Alley', 'Crown Gate'];
 const modes = { circuit: 'Circuit', lab: 'Gene Lab', wild: 'Scavenge', pit: 'The Pit' };
 const paths = {
     circuit: 'M8 21h8M12 17v4M6 3h12v7a6 6 0 0 1-12 0zM6 5H2v2q0 5 5 5M18 5h4v2q0 5-5 5',
@@ -66,23 +59,43 @@ const reduced = () => data.reduce || matchMedia('(prefers-reduced-motion:reduce)
 let mode = 'circuit',
     route = data.run?.route ?? data.firstRoute,
     pair,
+    previewStyle,
     play,
     last,
     timer,
     paused = false;
+$('h1').innerHTML = Lettering.logo();
+Beasts.sculpted = data.sculpted;
 let canvasList = [];
-function portrait(c, size = 120, facing = true, pose = 'idle') {
-    const i = canvasList.push({ c, facing, pose }) - 1;
-    return `<canvas class="portrait" data-draw="${i}" width="${size * 2}" height="${size * 2}" style="width:${size}px"></canvas>`;
+function portrait(c, size = 120, facing = true, pose = 'idle', alternate) {
+    const i = canvasList.push({ c, facing, pose, alternate }) - 1;
+    // Extra transparent bleed for the large ticket cutouts. Small icons
+    // retain a square cell for the dense builds and comparison grids.
+    const bleed = size >= 400 ? 1.42 : 1;
+    return `<canvas class="portrait" data-draw="${i}" width="${Math.round(size * 2 * bleed)}" height="${size * 2}" style="width:${size}px"></canvas>`;
 }
 function drawPortraits() {
     const area = dialog.open ? dialog : view;
+    for (const cell of area.querySelectorAll('[data-part]')) {
+        Beasts.printPart(cell.getContext('2d'), cell.dataset.kind, cell.dataset.part);
+    }
     for (const canvas of area.querySelectorAll('[data-draw]')) {
-        const { c, facing, pose } = canvasList[canvas.dataset.draw];
+        const { c, facing, pose, alternate } = canvasList[canvas.dataset.draw];
         const ctx = canvas.getContext('2d'),
-            d = canvas.width;
-        ctx.clearRect(0, 0, d, d);
-        Beasts.draw(ctx, c, d * 0.5, d * 0.96, d * 0.92, facing, { state: pose, time: 1.5, progress: 0.5 });
+            d = canvas.height;
+        ctx.clearRect(0, 0, canvas.width, d);
+        const full = d >= 800;
+        const crowned = pose === 'champion';
+        const victory = crowned || pose === 'victory';
+        Beasts.draw(
+            ctx,
+            c,
+            canvas.width * 0.5 + (full ? 0 : (facing ? 1 : -1) * 0.025 * d),
+            d * (full ? 0.96 : 0.933),
+            d * (full ? 0.92 : crowned ? 0.782 : victory ? 0.826 : 0.855),
+            facing,
+            { alternate, crowned, state: victory ? 'victory' : pose, time: 1.5, progress: 0.5 }
+        );
     }
 }
 function notice(msg) {
@@ -92,12 +105,24 @@ function notice(msg) {
     timer = setTimeout(() => ($('#notice').className = ''), 2600);
 }
 function modal(title, body, cls = '', locked = false) {
+    const titleArt = title.length <= 22 ? Lettering.word(title) : null;
+    const heading = titleArt ? '<span class="sr-only">' + title + '</span>' + titleArt : title;
     dialog.className = cls;
     dialog.dataset.locked = locked ? '1' : '';
     dialog.innerHTML =
-        `<div class="modal-head"><h2 id="title">${title}</h2>${locked ? '' : btn('close', icon('close'), 'square', 'aria-label="Close"')}</div>` +
+        `<div class="modal-head"><h2 id="title">${heading}</h2>${locked ? '' : btn('close', icon('close'), 'square', 'aria-label="Close"')}</div>` +
         body;
-    if (!dialog.open) dialog.showModal();
+    if (!dialog.open) {
+        dialog.showModal();
+        if (!reduced() && dialog.animate)
+            dialog.animate(
+                [
+                    { transform: 'translateY(12px) rotate(1.2deg)', opacity: 0.25 },
+                    { transform: 'none', opacity: 1 },
+                ],
+                { duration: 130, easing: 'ease-out' }
+            );
+    }
     dialog.scrollTop = 0;
     drawPortraits();
 }
@@ -145,6 +170,7 @@ function render() {
     document.body.className = mode;
     view.innerHTML = { circuit: select, lab, wild, pit }[mode]();
     drawPortraits();
+    if (mode !== 'circuit') GarageArt();
 }
 function select() {
     const r = data.run,
@@ -155,6 +181,7 @@ function select() {
     const clone = n === 6 && data.revenge && data.inheritance;
     const rivalLabel = clone ? 'Apex · ' + Echo.signatures[clone.signature].name : style;
     pair = [fighter, enemy];
+    previewStyle = style;
     function nameplate(c, i) {
         const enable = i ? n < 6 : !r && wallet.roster.length > 1;
         const tag = i
@@ -177,7 +204,7 @@ function select() {
                 : '';
         return `<div class="plate side${i}">
             ${!i && data.revenge ? btn('chimera', 'Chimera +750', 'badge challenge-badge', 'title="Optional defense challenge"') : '<span class="badge">' + tag + '</span>'}
-            <div class="names">${arrow('prev', -1)}${btn('inspect-' + i, esc(c.name), 'name ' + (c.name.length > 10 ? 'long' : ''), 'title="View traits"')}${arrow('next', 1)}</div>
+            <div class="names">${arrow('prev', -1)}${btn('inspect-' + i, Lettering.word(c.name) || esc(c.name), 'name ' + (c.name.length > 10 ? 'long' : ''), 'aria-label="' + esc(c.name) + '" title="View traits"')}${arrow('next', 1)}</div>
             <div class="loadout">${btn(i ? 'inspect-1' : 'build', (i ? rivalLabel + (Echo.signatures[style] ? ' <span class="steal steal-tag">· Steal ' + Echo.signatures[style].name + '</span>' : '') : (r?.reserve ? 'Charged · ' : link ? link.name + ' · ' : '') + 'Build') + icon(i ? 'info' : 'lab'), 'detail')}${i ? '' : EchoUI.link()}</div>
         </div>`;
     }
@@ -186,13 +213,13 @@ function select() {
         ${btn('record', `<strong>${data.revenge ? 'Nemesis' : 'Bout'} ${n} <i>/ 6</i></strong><span class="route">${Array.from({ length: 6 }, (_, j) => '<u class="' + (j === n - 1 ? 'here' : j < n ? 'done' : '') + '"></u>').join('')}${icon('circuit')}</span>`, 'ladder')}
         ${btn('help', icon('keys') + 'How to play', 'link')}
     </div>
-    <div class="versus" aria-hidden="true"><span>VS</span></div>
+    <div class="versus" aria-hidden="true">${Lettering.vs()}</div>
     <div class="poster">${nameplate(fighter, 0)}
-        <div class="start">${action('fight', 'FIGHT! <b>»</b>')}${n === 6 ? '<small>Prize &nbsp;' + coin(amount) + '</small>' : btn('compare', 'Prize ' + coin(amount) + ' · Compare', 'compare', 'title="Compare rivals and prizes"')}</div>
+        <div class="start">${action('fight', Lettering.word('FIGHT!'), 'aria-label="Fight!"')}${n === 6 ? '<small>Prize &nbsp;' + coin(amount) + '</small>' : btn('compare', 'Prize ' + coin(amount) + ' · Compare', 'compare', 'title="Compare rivals and prizes"')}</div>
         ${nameplate(enemy, 1)}</div>
     <div class="strap">
         <div class="lives">${icon('heart')}<span class="${r?.losses || data.revenge ? 'spent' : ''}">${icon('heart')}</span> <span>${r?.losses || data.revenge ? 'Last life' : '2 lives'}</span></div>
-        ${r ? `<div class="bank"><span>At risk</span> ${coin(r.pot)} ${btn('bank', r.wins ? 'Cash out' : 'Leave run', 'outline')}</div>` : data.champion ? btn('nemesis', icon('circuit') + (data.revenge ? 'Nemesis · Double stakes' : 'Nemesis circuit'), 'gold link') : '<span class="goal">Win six bouts. Steal rival genes. Claim the crown.</span>'}
+        ${r ? `<div class="bank"><span>At risk</span> ${coin(r.pot)} ${btn('bank', r.wins ? 'Cash out' : 'Leave run', 'outline')}</div>` : data.champion ? btn('nemesis', icon('circuit') + (data.revenge ? 'Nemesis · Double stakes' : 'Nemesis circuit'), 'gold link') : '<span class="goal">Steal a gene after each win. Six wins earn the crown.</span>'}
         ${btn('train', 'Practice ' + icon('more'), 'link')}
     </div>`;
 }
@@ -298,7 +325,9 @@ function compareRivals(expanded = false) {
                 '<span>' +
                 coin(amount) +
                 '</span></span>' +
-                portrait(enemy, 116, false) +
+                '<span class="rival-print">' +
+                portrait(enemy, 144, !i, 'idle', Beasts.alternate(league.player, enemy)) +
+                '</span>' +
                 '<strong>' +
                 esc(enemy.name) +
                 ' · ' +
@@ -396,30 +425,63 @@ function goal() {
         ' Beat six rivals. Choose one graft from up to three options or take a bonus. Cash out between bouts to keep the hybrid and credits. Lose your last life and the pot and grafts are gone. Your original survives.'
     );
 }
-function guide() {
-    const fighter = play?.duel.fighters[0].creature || league.player;
-    return `<div class="instructions">
-        <p>${goal()}</p>
-        <p><kbd>A</kbd><kbd>D</kbd> Move or let your fighter close in automatically.</p>
-        <p><kbd>J</kbd> Hold for a jab combo. Switch to <kbd>K</kbd> after two jabs for a faster heavy that breaks guards.</p>
-        <p>See RIVAL PARRY or RIVAL DODGE? Stop after the second jab. Wait for the counter, then attack.</p>
-        <p><kbd>L</kbd> Hold to block jabs. Tap just before impact to parry and charge your next hit.</p>
-        <p><kbd>Space</kbd> Dodge a heavy. Hold toward your rival to slip behind them.</p>
-        <p>A marked floor means danger. Move clear or dodge at impact, then hit back. Aftershock hits twice. Stay in the green gap through both pulses.</p>
-        ${!play || play.duel.echo ? '<p><kbd>U</kbd> Echo costs 40 meter. Once per bout, a double repeats your last three jabs and heavies, or a borrowed rival’s sequence. Call it after a parry or stagger. Hit its mark within 1.4 seconds to trigger your donor’s reaction. Match their head to your left arm for a stronger jab reaction or right for heavy.</p>' : ''}
-        <p><kbd>I</kbd> At full meter, unleash <b>${head(fighter).name}</b>. ${head(fighter).description}</p>
-        <p>Gamepad · Stick to move, X jab, Y heavy, LB guard, A dodge, RB Echo, B special. Start fights or pauses with Menu.</p>
-        <p><kbd>Esc</kbd> Pause. At the bell, highest health percentage wins.</p>
-    </div>`;
+function guide(title, stakes, actions) {
+    const special = head(play?.duel.fighters[0].creature || league.player);
+    const echo = !play || play.duel.echo;
+    const move = (id, label, keys, pad, tip) =>
+        `<div class="move-${id}"><dt>
+            <span class="guide-keys">${keys.map((key) => '<kbd>' + key + '</kbd>').join('')}</span>
+            <kbd class="guide-pad">${pad}</kbd><b>${label}</b>
+        </dt><dd>${tip}</dd></div>`;
+    const moves = `
+        <dl class="guide-moves">
+            ${move('jab', 'Jab', ['J'], 'X', 'Hold for a combo.')}
+            ${move('heavy', 'Heavy', ['K'], 'Y', 'Break guards. Faster after two jabs.')}
+            ${move('guard', 'Guard', ['L'], 'LB', 'Hold to block. Tap late to parry.')}
+            ${move('dodge', 'Dodge', ['Space'], 'A', 'Dodge a heavy just before impact.')}
+            ${echo ? move('echo', 'Echo', ['U'], 'RB', '40 meter. Hit the mark within 1.4s.') : ''}
+            ${move('special', 'Special', ['I'], 'B', special.name + ' at full meter.')}
+            ${move('walk', 'Move', ['A', 'D'], 'Stick', 'Move left or right, or close in automatically.')}
+            ${move('pause', 'Pause', ['Esc'], 'Menu', 'Check moves or resume the bout.')}
+        </dl>`;
+    const tips = `
+        <div id="guide-tips" hidden>
+            <p><b>${play?.type === 'wild' ? 'Scavenge' : play && play.type !== 'circuit' ? 'Practice' : 'Circuit'}</b> ${goal()}</p>
+            ${echo ? '<p><b>Echo</b> Replay your last three jabs and heavies or a borrowed sequence once per bout. Call after a parry or stagger, then hit the mark. Boost the reaction by matching the donor’s head element to your left arm for jabs or right for heavies.</p>' : ''}
+            <p><b>Counter</b> A parry powers up your next hit. See Rival Parry or Rival Dodge? Stop after two jabs. Strike when OPEN appears.</p>
+            <p><b>Footwork</b> Dodge forward to slip behind. Clear marked ground or dodge on impact. Stay in the green gap for both Aftershock pulses.</p>
+            <p><b>${special.name}</b> ${special.description}</p>
+            <p><b>At the bell</b> Higher health percentage wins.</p>
+            <p class="guide-alt">Arrow keys and D-pad also move. Menu starts or pauses a bout.</p>
+        </div>`;
+    modal(
+        title,
+        `
+        <div class="guide-bar">
+            <p>${stakes}</p>
+            <button type="button" class="guide-more" aria-expanded="false" aria-controls="guide-tips">More tips ${icon('next')}</button>
+        </div>
+        <div class="guide-body">${moves}${tips}</div>
+        <div class="actions">${actions}</div>`,
+        'fight-guide',
+        !!play
+    );
+    // Use a native button so D-pad navigation can reach the second page too.
+    const more = dialog.querySelector('.guide-more');
+    more.onclick = () => {
+        const list = dialog.querySelector('.guide-moves');
+        list.hidden = !list.hidden;
+        dialog.querySelector('#guide-tips').hidden = !list.hidden;
+        more.setAttribute('aria-expanded', String(list.hidden));
+        more.innerHTML = list.hidden ? icon('prev') + ' Move list' : 'More tips ' + icon('next');
+        dialog.querySelector('.guide-body').scrollTop = 0;
+    };
 }
 function help() {
-    modal(
+    guide(
         'How to play',
-        guide() +
-            '<div class="actions">' +
-            btn('train', 'Practice', 'outline') +
-            action('fight', 'Fight!') +
-            '</div>'
+        'Beat six rivals. Take a graft or bonus after each win.',
+        btn('train', 'Practice', 'outline') + action('fight', 'Fight!')
     );
 }
 function options() {
@@ -429,6 +491,7 @@ function options() {
         `
     ${toggle('sound', 'Sound', !audio.muted)}
     ${toggle('music', 'Arena music', data.music)}
+    ${btn('sculpted', 'Fighter art<b>' + (data.sculpted ? 'Blender' : 'India ink') + '</b>', 'setting')}
     ${toggle('reduce', 'Reduce motion', data.reduce)}
     ${toggle('guide', 'First bout tips', data.guide)}
     <p>Difficulty ${data.run ? '· Finish your run to change' : ''}</p>
@@ -578,7 +641,8 @@ function start(type = 'circuit', spec = {}, saved = null) {
     ${duel.fighters
         .map(
             (f, i) => `<div class="health side${i}">
-        <div class="line"><b>${esc(f.creature.name)}</b><span id="hp${i}"></span></div>
+        <canvas class="corner" aria-hidden="true" width="200" height="200"></canvas>
+        <div class="line"><b aria-label="${esc(f.creature.name)}">${Lettering.word(f.creature.name) || esc(f.creature.name)}</b><span id="hp${i}"></span></div>
         <div class="track"><div id="loss${i}"></div><div id="health${i}"></div></div>
         <div class="meter${!i && duel.echo ? ' threshold' : ''}"><div id="meter${i}"></div></div>
         <div class="sub"><span>${head(f.creature).name}</span> <b id="status${i}"></b></div>
@@ -588,7 +652,7 @@ function start(type = 'circuit', spec = {}, saved = null) {
         .join('')}
         <div class="clock"><b id="time">60</b>${btn('pause', icon('pause'), 'square', 'title="Pause (Esc)" aria-label="Pause"')}</div>
     </div>
-    <div id="banner">Ready?</div><div id="hint"></div>${type === 'spar' ? '<div class="sparring">Practice</div>' : ''}
+    <div id="banner" role="status"></div><div id="hint"></div>${type === 'spar' ? '<div class="sparring">Practice</div>' : ''}
     <div class="controls">${
         type === 'replay'
             ? btn('speed', 'Replay · 1×', 'outline') +
@@ -609,6 +673,17 @@ function start(type = 'circuit', spec = {}, saved = null) {
                     )
                     .join('')
     }</div>`;
+    view.querySelectorAll('.corner').forEach((canvas, i) => {
+        const c = canvas.getContext('2d'),
+            face = duel.fighters[i].creature.parts.Head.element;
+        c.translate(100, 115);
+        c.scale(i ? -0.46 : 0.46, 0.46);
+        const palette = i
+            ? Beasts.away[Beasts.alternate(duel.fighters[0].creature, duel.fighters[1].creature)]
+            : undefined;
+        InkHeads(c, face, 0, palette);
+        InkHeads(c, face, 11, palette);
+    });
     if (type === 'train' && spec.lesson && spec.lesson !== 'free')
         play.drill = Drills.begin(spec.lesson, duel);
     if (saved && type !== 'replay') {
@@ -710,8 +785,10 @@ function impact(e) {
             gain: 0.63,
             duration: e.duration,
         });
-    } else if (['hit', 'break'].includes(e.type)) audio.playHit(e.move !== 'jab');
-    else if (e.type === 'parry') {
+    } else if (['hit', 'break'].includes(e.type)) {
+        window.Score?.impact(e.move !== 'jab');
+        audio.playHit(e.move !== 'jab');
+    } else if (e.type === 'parry') {
         for (const freq of [1120, 1690, 2230])
             audio.playTone({ freq, type: 'sine', duration: 0.35, gain: 0.45 });
     } else if (e.type === 'block' || e.type === 'dodge' || e.type === 'whiff')
@@ -752,8 +829,7 @@ function hud() {
         );
         textAt('combo' + i, f.combo > 1 ? f.combo + ' HIT!' : '');
     }
-    textAt(
-        'banner',
+    const call =
         intro > 0.48
             ? 'Ready?'
             : intro > -0.23
@@ -762,8 +838,17 @@ function hud() {
                 ? duel.reason === 'Time'
                     ? 'Time!'
                     : 'K.O.!'
-                : ''
-    );
+                : '';
+    const banner = $('#banner');
+    if (banner.dataset.call !== call) {
+        banner.dataset.call = call;
+        banner.innerHTML = call ? '<span class="sr-only">' + call + '</span>' + Lettering.word(call) : '';
+        if (call && !reduced() && banner.animate)
+            banner.animate(
+                [{ scale: 1.65, opacity: 0.1 }, { scale: 0.92, opacity: 1, offset: 0.55 }, { scale: 1 }],
+                { duration: 170, easing: 'ease-out' }
+            );
+    }
     let tip = '';
     if (type === 'replay') tip = 'Replay · ' + duel.fighters.map((f) => f.creature.name).join(' vs ');
     else if (type === 'pit')
@@ -778,7 +863,8 @@ function hud() {
             '   /   Dodges ' +
             play.evades;
     else if (data.guide && league.level === 1) {
-        if (you.meter === 100) tip = 'Special ready! Press I or tap Special.';
+        if (you.meter === 100)
+            tip = Pad.touch ? 'Full meter! Tap Special.' : 'Special ready! Press I or tap Special.';
         else if (play.hits === 0) tip = 'Hold Jab to punch. Tap Dodge when a heavy is about to land.';
         else if (duel.remaining > 47) tip = 'Two jabs, then a heavy. Tap Guard just before impact to parry.';
     }
@@ -847,7 +933,9 @@ function hud() {
         tip = 'Reversal broken!' + (rival.state === 'hurt' ? ' Hit back now.' : '');
     if (duel.hazard) tip = duel.hazard.hint;
     if (play.drill) tip = play.drill.hint();
-    if (Pad.active)
+    if (Pad.touch)
+        tip = tip.replace(/ \((J|K|I|L|U|Space|A|D)\)/g, '').replace('Tap L ', 'Tap Guard ');
+    else if (Pad.active)
         tip = tip
             .replace(
                 /\((J|K|I|L|U|Space|A|D)\)/g,
@@ -878,6 +966,11 @@ function hud() {
     }
     window.Score?.intensity(1 - Math.min(you.hp / you.maxHp, rival.hp / rival.maxHp));
 }
+// Redraw the paused simulation at its new aspect ratio without consuming
+// input, animation time or any frames of its recording.
+window.addEventListener('resize', () => {
+    if (play && paused) Ring.battle(play.venue, play.duel, reduced(), 0, play.after);
+});
 function frame(time) {
     Pad.poll();
     const dt = Math.min(0.09, Math.max(0, (time - last) / 1000 || 0));
@@ -897,8 +990,7 @@ function frame(time) {
             duel = play.duel;
         const before = play.intro;
         play.intro -= dt;
-        if (before > 0.48 && play.intro <= 0.48)
-            audio.playTone({ freq: 670, endFreq: 580, duration: 0.3, type: 'triangle' });
+        if (before > 0.48 && play.intro <= 0.48) audio.bell();
         if (duel.winner !== null) play.after += dt;
         else if (play.intro <= 0) {
             const input = {};
@@ -923,7 +1015,7 @@ function frame(time) {
             hud();
         }
         if (game.after > 1.22 || game.drill?.done) post();
-    } else if (!play && mode === 'circuit' && pair) Ring.preview(league.level, ...pair, reduced(), dt);
+    } else if (!play && mode === 'circuit' && pair) Ring.preview(league.level, ...pair, reduced(), dt, previewStyle);
     requestAnimationFrame(frame);
 }
 function pause() {
@@ -952,22 +1044,23 @@ function pause() {
         dialog.querySelector('[data-act=resume]').focus();
         return;
     }
-    const cost =
-        play.type === 'circuit'
-            ? data.run?.losses
-                ? 'Leaving ends this run.'
-                : 'Leaving costs one life.'
-            : play.type === 'spar'
-              ? 'Leaving ends this practice bout.'
-              : play.type === 'pit'
-                ? 'Leaving forfeits your stake.'
-                : '';
-    modal(
-        'Paused',
-        `<p>${cost}</p><div class="actions">${btn('quit', 'Leave bout', 'outline')}${btn('muteFight', audio.muted ? 'Sound off' : 'Sound on', 'outline')}${action('resume', 'Resume')}</div>${play.type === 'pit' ? '' : guide()}`,
-        '',
-        true
-    );
+    const actions =
+        btn('quit', 'Leave bout', 'outline') +
+        btn('muteFight', audio.muted ? 'Sound off' : 'Sound on', 'outline') +
+        action('resume', 'Resume');
+    if (play.type === 'pit') {
+        modal('Paused', `<p>Leaving forfeits your stake.</p><div class="actions">${actions}</div>`, '', true);
+    } else {
+        const cost =
+            play.type === 'circuit'
+                ? data.run?.losses
+                    ? 'Last life. Leaving ends this run.'
+                    : 'Leaving costs one life.'
+                : play.type === 'wild'
+                  ? 'Leave and this fighter escapes.'
+                  : 'Leaving ends this practice bout.';
+        guide('Paused', cost, actions);
+    }
     $('[data-act=resume]').focus();
 }
 function resume() {
@@ -1243,14 +1336,21 @@ function draft() {
         );
         return;
     }
+    const offers = d.options.map((slot) => ({ slot, ...projectGraft(d.enemy, slot) }));
+    const first = offers[0].fusion;
+    const shared =
+        first &&
+        offers.length > 1 &&
+        offers.every(({ fusion }) => fusion?.id === first.id && fusion.rank === first.rank);
     modal(
         'Take a gene',
         `<div class="line outcome">Beat ${esc(d.enemy.name)} in ${d.time}s · ${d.combo} hit combo · ${d.parries} ${d.parries === 1 ? 'parry' : 'parries'}${d.activations ? ' · ' + d.activations + (d.activations === 1 ? ' fusion' : ' fusions') : ''} <b class="end gold">+${coin(d.amount)}</b></div>
     ${EchoUI.reward(d, r)}
     ${rivals.length ? '<div class="next-match"><small class="forecast">Up next &nbsp; ' + rivals.map(({ enemy, style, elite, amount }) => (elite ? 'Elite ' : '') + esc(enemy.name) + ' · ' + (Echo.signatures[style] ? 'Steal ' + Echo.signatures[style].name : style) + ' ' + coin(amount)).join(' &nbsp; / &nbsp; ') + '</small>' + nextTell(true) + '</div>' : cloneForecast()}
-    ${chimeraStatus()}<div class="draft">${d.options
-        .map((k) => {
-            const { c, old, part, fusion } = projectGraft(d.enemy, k);
+    ${chimeraStatus()}
+    ${shared ? `<p class="shared-fusion"><b>Any graft · ${first.name} Lv ${first.rank}</b> ${first.desc}</p>` : ''}
+    <div class="draft">${offers
+        .map(({ slot: k, c, old, part, fusion }) => {
             const t = Duel.trait(k, part.element),
                 former = Duel.trait(k, old.element);
             const trait = Duel.echoTrait(part.element);
@@ -1275,11 +1375,11 @@ function draft() {
             return btn(
                 'graft-' + k,
                 `<span class="${part.element}">${part.element} · ${partName(k)}${projection}</span>
-        ${portrait(c, 138)}<strong>${t.name}</strong><span>${t.description}</span>${returning ? '<small class="restored">Restores ' + esc(league.entrant.name) + '’s trait</small>' : ''}
+        <span class="part-proof ${part.element}" aria-hidden="true"><canvas width="304" height="260" data-part="${k}" data-kind="${part.element}"></canvas>${portrait(c, 138)}</span><strong>${t.name}</strong><span>${t.description}</span>${returning ? '<small class="restored">Restores ' + esc(league.entrant.name) + '’s trait</small>' : ''}
         <small class="lost-trait"><b>Lose ${former.name}</b> · ${former.description}</small>
         <small class="stat-delta">${deltas(r.fighter, c)}</small>
         ${move ? '<small class="arm-bonus ' + part.element + '">' + pairBonus + '<br>' + move + ' · ' + trait.name + ' ' + trait.amount + ' → ' + trait.boosted + '</small>' : ''}
-        ${fusion ? `<small class="gold">${fusion.name} · Lv ${fusion.rank}<br>${fusion.desc}</small>` : ''}`,
+        ${fusion && !shared ? `<small class="gold">${fusion.name} · Lv ${fusion.rank}<br>${fusion.desc}</small>` : ''}`,
                 'gene'
             );
         })
@@ -1315,7 +1415,8 @@ document.addEventListener('click', (e) => {
     if (!b || b.disabled) return;
     const [act, k] = b.dataset.act.split('-');
     audio.unlock();
-    if (!['sound', 'muteFight'].includes(act)) audio.playClick();
+    if (['go', 'cycle', 'focus', 'side'].includes(act)) audio.turnPage();
+    else if (!['sound', 'muteFight'].includes(act)) audio.playClick();
     switch (act) {
         case 'go':
             mode = k;
@@ -1553,6 +1654,12 @@ document.addEventListener('click', (e) => {
         case 'settings':
             options();
             break;
+        case 'sculpted':
+            Beasts.sculpted = data.sculpted = !data.sculpted;
+            save();
+            render();
+            options();
+            break;
         case 'guide':
         case 'reduce':
         case 'music':
@@ -1575,6 +1682,7 @@ document.addEventListener('click', (e) => {
             wallet.resetSave();
             league = new Circuit(wallet);
             data = league.data;
+            Beasts.sculpted = data.sculpted;
             route = 0;
             mode = 'circuit';
             Drills.restore(data.clearIds);

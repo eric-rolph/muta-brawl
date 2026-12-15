@@ -13,8 +13,12 @@ const Pad = (() => {
     let previous = [],
         active = false,
         unavailable = false;
-    function labels(on) {
-        if (active === on) return;
+    let touch = matchMedia('(pointer: coarse)').matches;
+    document.documentElement.classList.toggle('touch-active', touch);
+    function labels(on, tapped = false) {
+        if (active === on && touch === tapped) return;
+        touch = tapped;
+        document.documentElement.classList.toggle('touch-active', touch);
         active = on;
         // Programmatic focus after a pointer click need not match :focus-visible.
         document.documentElement.classList.toggle('pad-active', active);
@@ -26,7 +30,7 @@ const Pad = (() => {
         });
     }
     document.addEventListener('keydown', () => labels(false));
-    document.addEventListener('pointerdown', () => labels(false));
+    document.addEventListener('pointerdown', (e) => labels(false, e.pointerType === 'touch'), true);
     function poll() {
         if (unavailable || !navigator.getGamepads || document.hidden) return;
         let pad;
@@ -130,6 +134,9 @@ const Pad = (() => {
         poll,
         key(id, fallback) {
             return active ? keys[id] : fallback;
+        },
+        get touch() {
+            return touch;
         },
         get active() {
             return active;

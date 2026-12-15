@@ -1,0 +1,910 @@
+/* Shared ink and paper stock for the roster, field posters and betting slip. */
+.page.garage {
+    --rough: polygon(
+        0 1%,
+        19% 0.3%,
+        17% 1%,
+        63% 0.2%,
+        89% 0.4%,
+        100% 0,
+        99.7% 24%,
+        100% 23%,
+        99.7% 63%,
+        100% 78%,
+        99.5% 100%,
+        75% 99.6%,
+        65% 100%,
+        0 99.6%,
+        0.3% 76%,
+        0 77%,
+        0.4% 37%
+    );
+    --slash: polygon(
+        0 24%,
+        16% 13%,
+        13% 18%,
+        52% 8%,
+        44% 13%,
+        78% 5%,
+        73% 10%,
+        100% 0,
+        100% 95%,
+        84% 100%,
+        50% 96%,
+        53% 99%,
+        0 99%
+    );
+    --dots: radial-gradient(circle, #17182070 1.4px, transparent 1.7px) 0 0 / 6px 6px;
+    width: min(92vw, 1320px);
+    padding-block: clamp(20px, 3.5vh, 50px);
+}
+.bill-head {
+    display: flex;
+    align-items: center;
+    gap: min(2.5vw, 40px);
+    margin-bottom: clamp(18px, 3.5vh, 46px);
+}
+.bill-head h2 {
+    position: relative;
+    flex: none;
+    height: clamp(40px, 4.5vw, 72px);
+    transform: rotate(-2deg);
+}
+.bill-head h2::before {
+    content: '';
+    position: absolute;
+    inset: 75% -6% -2% -4%;
+    z-index: -1;
+    background: #f0442b;
+    clip-path: var(--swipe);
+    transform: rotate(-2deg);
+}
+.bill-head p {
+    margin: 0;
+    max-width: 52ch;
+    font-size: clamp(15px, 1.35vw, 21px);
+    text-wrap: balance;
+    color: var(--muted);
+}
+.bill-head button {
+    margin-left: auto;
+}
+.bill-link {
+    flex: none;
+    padding: 0.65em 0.9em;
+    border-block: 2px solid var(--line);
+}
+.bill-link svg {
+    color: var(--gold);
+}
+.garage .action {
+    position: relative;
+    isolation: isolate;
+    padding: 0.6em 1.48em;
+    font-size: clamp(18px, 1.65vw, 27px);
+    transform: rotate(-1.5deg);
+}
+.garage .action,
+.garage .action:not(:disabled):hover {
+    box-shadow: none;
+    background: none;
+    color: var(--ink);
+}
+.garage .action::before,
+.garage .action::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    clip-path: var(--swipe);
+    background: var(--gold);
+    z-index: -1;
+}
+.garage .action::before {
+    transform: translate(-2px, 4px) rotate(1deg);
+    background: #ef4e2c;
+}
+.garage .action:not(:disabled):hover::after {
+    background: #ffe986;
+}
+.garage .action span {
+    transform: skew(-8deg);
+}
+.bill-name {
+    display: block;
+    height: clamp(42px, 4.1vw, 66px);
+    font:
+        400 1.75rem/1.1 Anton,
+        Impact,
+        sans-serif;
+    text-shadow: 0 3px var(--ink);
+    transform: rotate(-3deg);
+    color: var(--paper);
+    max-width: 86%;
+    overflow-wrap: anywhere;
+}
+.bill-name .cut {
+    margin: auto;
+    stroke: var(--ink);
+    stroke-linejoin: round;
+    stroke-width: 9;
+    paint-order: stroke;
+    filter: drop-shadow(-1px 3px var(--ink));
+}
+.venue-print {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
+    z-index: -2;
+}
+
+/* Gene Lab. Cutout portraits against the proofing marks on a folded file. */
+.lab-file {
+    display: grid;
+    gap: 2%;
+    grid-template-columns: 21% 33% 42%;
+    align-items: start;
+}
+.garage .roster {
+    background: none;
+    padding: 5px;
+    gap: 11px;
+    border-radius: 0;
+    border: 0;
+    scrollbar-color: var(--muted) transparent;
+    scrollbar-width: thin;
+}
+.garage .roster button {
+    position: relative;
+    isolation: isolate;
+    gap: 0.6em;
+    border-radius: 0;
+    border: 0;
+    padding: 0 0.75em 0 0;
+    outline-offset: 0;
+    background: none;
+    font-size: clamp(15px, 1.28vw, 19px);
+}
+.garage .roster button::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: #303139;
+    z-index: -1;
+    clip-path: var(--rough);
+}
+.garage .roster .chosen,
+.garage .roster button:hover {
+    color: var(--ink);
+}
+.garage .roster button:hover::before {
+    background: var(--paper);
+}
+.garage .roster .chosen::before {
+    background: var(--gold);
+}
+.garage .roster .check {
+    color: currentColor;
+    flex: none;
+}
+.garage .roster small {
+    font-size: 0.81em;
+    color: inherit;
+}
+.mug {
+    flex: none;
+    width: min(36%, 105px);
+    aspect-ratio: 1.1;
+    overflow: hidden;
+    clip-path: polygon(0 0, 100% 0, 91% 81%, 95% 76%, 90% 100%, 0 100%);
+    background: var(--dots), #4c8590;
+}
+.mug .portrait {
+    width: 154% !important;
+    max-width: none;
+    margin: -3% 0 0 -36%;
+}
+.fighter-file {
+    text-align: center;
+}
+.proof {
+    aspect-ratio: 1.08;
+    position: relative;
+    isolation: isolate;
+    max-width: max(280px, 52dvh);
+    margin-inline: auto;
+}
+.swatch {
+    position: absolute;
+    inset: 1% 2% 0;
+    z-index: -1;
+    background:
+        radial-gradient(ellipse at 49% 45%, #fff1cc 0 42%, transparent 42.4%),
+        repeating-conic-gradient(from 10deg, #46c5c8 0 10deg, transparent 10deg 20deg), #37a9b6;
+    clip-path: var(--rough);
+    transform: rotate(-3deg);
+}
+.swatch::before,
+.swatch::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--dots);
+    mask-image: linear-gradient(135deg, #000, transparent 38%, transparent 67%, #000);
+}
+.swatch::after {
+    inset: 6% auto 5% 2px;
+    width: 7%;
+    mask-image: none;
+    background:
+        repeating-linear-gradient(var(--ink) 0 2px, transparent 2px 40px),
+        repeating-linear-gradient(var(--ink) 0 1px, transparent 1px 10px) left / 50% 100% no-repeat;
+}
+.proof .portrait {
+    pointer-events: none;
+    position: absolute;
+    width: 140% !important;
+    max-width: none;
+    left: -20%;
+    bottom: 0;
+    filter: drop-shadow(-6px 6px #17182080);
+}
+.file-name {
+    position: relative;
+    margin-top: -4%;
+    display: flex;
+    gap: 5px;
+    justify-content: center;
+    align-items: center;
+}
+.file-name .bill-name {
+    max-width: 80%;
+    height: auto;
+}
+.file-name .cut {
+    height: clamp(40px, 4.3vw, 67px);
+}
+.file-name button {
+    font-size: 1.22em;
+    min-width: 38px;
+    min-height: 38px;
+}
+.fighter-file p {
+    color: var(--muted);
+    margin: 0.4em 0 0.9em;
+}
+.gene-file .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    margin: 0 0 1em;
+    padding-block: 0.65em;
+    gap: 0;
+    clip-path: var(--rough);
+    background: var(--paper);
+    color: var(--ink);
+}
+.gene-file .stat + .stat {
+    border-left: 2px dashed #1718207a;
+}
+.gene-file .stat b {
+    transform: skew(-6deg);
+}
+.gene-file .stat small {
+    color: inherit;
+}
+.gene-file .trait {
+    font-size: clamp(14px, 1.16vw, 17px);
+    gap: 0.65em;
+    grid-template-columns: 5.2em 7.5em 1fr;
+    padding: 0.66em 0;
+    align-items: center;
+}
+.file-links {
+    display: flex;
+    align-items: center;
+    gap: 1.5em;
+    border-top: 1px solid var(--line);
+    padding-block: 0.75em;
+}
+.file-links .link {
+    border-bottom: 2px solid var(--cyan);
+    padding-block: 0.2em;
+}
+.file-links [data-act='release'] {
+    margin-left: auto;
+    color: #ff8c74;
+    border-color: transparent;
+}
+
+/* Field posters. A folded edge below the scene leaves room for the scouting report. */
+.hunt-bills {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2.2%;
+    padding: 3px;
+}
+.hunt-bill {
+    --color: #b7df52;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    isolation: isolate;
+    padding: 6px 6px clamp(20px, 3vh, 32px);
+    transform: rotate(-1.3deg);
+}
+.hunt-bill:nth-child(2) {
+    --color: #ff7051;
+    transform: rotate(0.7deg);
+}
+.hunt-bill:nth-child(3) {
+    --color: #72cfed;
+    transform: rotate(-0.8deg);
+}
+.hunt-bill::before,
+.hunt-bill::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--paper);
+    clip-path: var(--rough);
+    z-index: -2;
+}
+.hunt-bill::after {
+    inset: 6px;
+    background: #20212b;
+    z-index: -1;
+}
+.hunt-window {
+    width: 100%;
+    overflow: hidden;
+    height: clamp(205px, min(25vw, 39vh), 390px);
+    position: relative;
+    isolation: isolate;
+    clip-path: polygon(0 0, 100% 0, 100% 91%, 73% 96%, 78% 94%, 18% 99%, 24% 97%, 0 100%);
+    display: grid;
+    justify-items: center;
+}
+.hunt-window::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--dots), var(--color);
+    mask-image: linear-gradient(112deg, #000, transparent 34%, transparent 61%, #000);
+    z-index: -1;
+}
+.hunt-window h3 {
+    display: flex;
+    position: absolute;
+    top: 5%;
+    left: 2%;
+    gap: 0.35em;
+    font:
+        800 clamp(14px, 1.25vw, 20px)/1.1 Barlow,
+        sans-serif;
+    text-transform: none;
+    clip-path: var(--swipe);
+    background: var(--ink);
+    padding: 0.55em 1.1em;
+    transform: rotate(-2deg);
+}
+.hunt-window h3 .icon {
+    color: var(--color);
+}
+.hunt-window .portrait {
+    position: absolute;
+    height: 108%;
+    width: auto !important;
+    top: 8%;
+    max-width: 126%;
+    translate: -3.5% 0;
+    filter: drop-shadow(3px 3px var(--paper)) drop-shadow(-3px -1px var(--paper));
+}
+.hunt-bill .bill-name {
+    margin: clamp(-60px, -3.5vw, -32px) 0 0.24em;
+    color: var(--color);
+    transform: rotate(-4deg);
+}
+.hunt-bill b {
+    font-size: clamp(16px, 1.45vw, 22px);
+}
+.hunt-bill p {
+    color: var(--muted);
+    padding: 0 5%;
+    margin: 0.45em 0 1em;
+    max-width: 38ch;
+    text-wrap: balance;
+    font-size: clamp(15px, 1.24vw, 18px);
+}
+.hunt-bill .action {
+    margin-top: auto;
+}
+
+/* Pit poster. The two corners share a single backdrop and a detachable stub. */
+.pit-bill {
+    isolation: isolate;
+    position: relative;
+    display: flex;
+    height: clamp(300px, min(38vw, 55vh), 580px);
+    overflow: hidden;
+}
+.pit-bill .venue-print {
+    object-position: 50% 47%;
+}
+.bill-vs {
+    position: absolute;
+    width: 14%;
+    top: 42%;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(-5deg);
+    pointer-events: none;
+    z-index: 1;
+}
+.pit-side {
+    --color: #45c7cd;
+    width: 50%;
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    padding: 0;
+    border-bottom: 6px solid var(--ink);
+    outline-offset: -5px !important;
+}
+.pit-side:last-child {
+    --color: #ff6548;
+}
+.pit-side::before,
+.pit-side::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--dots), var(--color);
+    mask-image: linear-gradient(100deg, #000 6%, transparent 61%);
+    z-index: -1;
+}
+.pit-side:last-child::before {
+    transform: scaleX(-1);
+}
+.pit-side::after {
+    mask-image: none;
+    inset: auto 0 -2% 0;
+    height: 25%;
+    clip-path: var(--slash);
+    background: var(--ink);
+    z-index: 0;
+}
+.pit-side:last-child::after {
+    transform: scaleX(-1);
+}
+.pit-side .portrait {
+    position: absolute;
+    top: 0;
+    height: 102%;
+    width: auto !important;
+    max-width: none;
+    filter: drop-shadow(4px 3px var(--paper)) drop-shadow(-2px -1px var(--paper));
+}
+.pit-side-name {
+    display: flex;
+    position: absolute;
+    flex-direction: column;
+    align-items: center;
+    bottom: 3%;
+    width: 94%;
+    gap: 0.45em;
+    z-index: 1;
+    color: var(--paper);
+}
+.pit-side-odds {
+    display: flex;
+    align-items: center;
+    gap: 0.18em;
+    position: absolute;
+    color: var(--ink);
+    font:
+        400 clamp(23px, 2.85vw, 42px)/1 Anton,
+        Impact,
+        sans-serif;
+    padding: 0.38em 0.72em;
+    background: var(--paper);
+    clip-path: var(--swipe);
+    transform: rotate(-4deg);
+    top: 4%;
+    left: 2%;
+}
+.pit-side:last-child .pit-side-odds {
+    left: auto;
+    right: 2%;
+    transform: rotate(4deg);
+}
+.pit-side-odds .check {
+    display: none;
+}
+.pit-side[aria-pressed='true'] .check {
+    display: block;
+    stroke-width: 4;
+}
+.pit-side[aria-pressed='true'] .pit-side-odds {
+    background: var(--gold);
+}
+.pit-side[aria-pressed='true'] {
+    border-color: var(--gold);
+}
+.pit-side[aria-pressed='true'] .bill-name,
+.pit-side:hover .bill-name {
+    color: var(--gold);
+}
+.pit-stub {
+    position: relative;
+    background: var(--paper);
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    padding: clamp(18px, 3vh, 36px) 3%;
+    gap: 2vw;
+    clip-path: var(--rough);
+}
+.pit-stub label {
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+    gap: 0.65em;
+    font-weight: 800;
+}
+.pit-stub input,
+.pit-stub output {
+    font:
+        400 clamp(21px, 2vw, 30px)/1 Anton,
+        Impact,
+        sans-serif;
+}
+.pit-stub input {
+    width: 4.6em;
+    padding: 0.22em 0.4em;
+    border-radius: 0;
+    background: var(--ink);
+    color: var(--gold);
+}
+.pit-stub p {
+    margin: 0 0 0 auto;
+    color: inherit;
+    max-width: 37ch;
+    font-size: clamp(14px, 1.16vw, 17px);
+    border-left: 2px dashed #17182070;
+    padding-left: 2vw;
+}
+.pit-stub .action {
+    margin-left: auto;
+}
+.pit-stub :focus-visible {
+    outline-color: #99311d;
+}
+
+/* Keep the price and selection count in view even when a trait wraps. */
+dialog.splice-menu {
+    padding: clamp(10px, 1.25vw, 18px);
+    padding-bottom: 0;
+    scroll-padding-bottom: 85px;
+}
+.splice-menu .modal-head,
+.splice-menu .specimen {
+    margin-bottom: 8px;
+}
+.splice-menu p {
+    margin: 0.45em 0;
+}
+.splice-menu .specimen canvas {
+    width: 115px !important;
+}
+.splice-menu .specimen > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.splice-menu .stats {
+    margin: 5px 0;
+}
+.splice-menu .pick {
+    padding-block: 8px;
+}
+.splice-menu .actions {
+    position: sticky;
+    bottom: 0;
+    margin: 0;
+    padding: 10px 5px 16px;
+    border-top: 1px solid var(--line);
+    background: var(--fibre) var(--ink);
+    flex-wrap: nowrap;
+    overflow-wrap: anywhere;
+}
+.splice-menu .action {
+    font-size: 20px;
+}
+
+@media (min-width: 1041px) and (max-height: 740px) {
+    .lab .bill-head h2 {
+        height: 8dvh;
+    }
+    .lab .bill-head {
+        margin-bottom: 2.5vh;
+    }
+    .fighter-file p {
+        margin-block: 0.3em 0.5em;
+    }
+}
+
+@media (max-width: 1040px) {
+    .lab-file {
+        grid-template-columns: 40% 57%;
+        gap: 3.5vw 3%;
+    }
+    .garage .roster {
+        grid-column: 1 / -1;
+        flex-direction: row;
+        gap: 8px;
+    }
+    .garage .roster button {
+        width: 202px;
+        flex-shrink: 0;
+    }
+    .bill-head p {
+        max-width: 45ch;
+    }
+    .pit-stub label {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.3em;
+    }
+    .pit-stub p {
+        max-width: 31ch;
+    }
+    .pit-side-odds {
+        font-size: 2.6vw;
+    }
+    .hunt-bills {
+        gap: 1.6%;
+    }
+    .hunt-window .portrait {
+        top: 11%;
+    }
+    .hunt-window h3 {
+        top: 2%;
+    }
+}
+@media (max-width: 800px) {
+    .bill-head {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 14px;
+    }
+    .bill-head p {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        max-width: none;
+        text-wrap: pretty;
+    }
+    .bill-head h2 {
+        max-width: max-content;
+    }
+    .bill-link {
+        padding: 0.6em 0.2em;
+        font-size: 15px;
+        max-width: 39vw;
+        overflow-wrap: anywhere;
+    }
+    .gene-file .trait {
+        grid-template-columns: 6em 1fr;
+        gap: 1px;
+        padding-block: 0.42em;
+    }
+    .gene-file .trait span:last-child {
+        grid-column: span 2;
+    }
+    .pit-stub {
+        padding-inline: 1.8vw;
+    }
+    .pit-stub .action {
+        font-size: 17px;
+    }
+    .hunt-bill p {
+        padding-inline: 0.5em;
+    }
+}
+@media (max-width: 719px) {
+    .page.garage {
+        width: 94vw;
+        padding-block: 18px;
+    }
+    .bill-head {
+        margin-inline: 2vw;
+    }
+    .bill-head h2 {
+        height: clamp(28px, 8.4vw, 40px);
+    }
+    .bill-head p {
+        margin: 0;
+        font-size: 14px;
+    }
+    .bill-link {
+        font-size: clamp(12px, 3.55vw, 16px);
+    }
+    .bill-head .action {
+        font-size: 16px;
+        padding-inline: 1.05em;
+    }
+    .lab-file {
+        grid-template-columns: 100%;
+        gap: 18px;
+    }
+    .garage .roster {
+        padding: 3px;
+    }
+    .garage .roster button {
+        min-width: 149px;
+        width: 43vw;
+        max-width: 215px;
+        font-size: 14px;
+        gap: 0.32em;
+    }
+    .garage .roster .check {
+        width: 1em;
+    }
+    .garage .roster small {
+        font-size: 11px;
+    }
+    .fighter-file {
+        width: min(100%, 330px, 70vw);
+        margin: 8px auto 0;
+    }
+    .fighter-file p {
+        font-size: 14px;
+        margin: 0.3em 0 0.55em;
+    }
+    .gene-file {
+        padding-inline: 2vw;
+    }
+    .gene-file .stats {
+        margin-bottom: 12px;
+    }
+    .gene-file .trait {
+        font-size: 15px;
+        padding-inline: 2vw;
+    }
+    .splice-menu .action {
+        font-size: 17px;
+        padding: 0.55em 0.85em;
+    }
+    .splice-menu p,
+    .splice-menu small {
+        font-size: 13px;
+    }
+    .splice-menu .traits-help {
+        min-height: 2.9em;
+    }
+    .splice-menu .pick {
+        padding-block: 7px;
+    }
+    .splice-menu .specimen canvas {
+        max-width: 29%;
+    }
+    .splice-menu #donor {
+        padding: 0.35em;
+        max-width: 48%;
+    }
+    .hunt-bills {
+        grid-template-columns: 100%;
+        gap: 12px;
+    }
+    .hunt-bill {
+        display: grid;
+        grid-template-columns: 43% minmax(0, 1fr);
+        grid-template-rows: auto auto 1fr auto;
+        transform: rotate(-0.7deg);
+        justify-items: center;
+        padding: 5px;
+        min-height: 174px;
+    }
+    .hunt-bill::after {
+        inset: 5px;
+    }
+    .hunt-window {
+        grid-row: 1 / -1;
+        height: 100%;
+        clip-path: polygon(0 0, 100% 0, 93% 64%, 96% 61%, 91% 100%, 0 100%);
+    }
+    .hunt-window h3 {
+        font-size: 12px;
+        left: 1%;
+        padding-inline: 0.85em;
+    }
+    .hunt-window .portrait {
+        top: 15%;
+        height: 95%;
+        max-width: none;
+        translate: 0;
+    }
+    .hunt-bill .bill-name {
+        margin: 6px 0 3px;
+        height: 32px;
+    }
+    .hunt-bill b {
+        font-size: clamp(13px, 3.7vw, 17px);
+    }
+    .hunt-bill p {
+        font-size: 13px;
+        margin: 0.25em 0 0.5em;
+        line-height: 1.25;
+        align-self: center;
+    }
+    .hunt-bill .action {
+        font-size: 16px;
+        margin-bottom: 10px;
+    }
+    .pit-bill {
+        height: min(68vw + 50px, 410px);
+    }
+    .pit-side .portrait {
+        top: 13%;
+        height: 69%;
+        max-width: none;
+    }
+    .bill-vs {
+        top: 50%;
+        width: 14%;
+    }
+    .pit-side-odds {
+        font-size: clamp(19px, 4.7vw, 26px);
+    }
+    .pit-side-name {
+        font-size: clamp(12px, 3.4vw, 16px);
+    }
+    .pit-side .bill-name {
+        height: clamp(29px, 8.2vw, 42px);
+    }
+    .pit-side::after {
+        height: 27%;
+    }
+    .pit-stub {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        padding: 18px;
+        gap: 0.9em;
+    }
+    .pit-stub label {
+        align-items: center;
+        gap: 0.4em;
+    }
+    .pit-stub input {
+        width: 5em;
+    }
+    .pit-stub output {
+        line-height: 1.7;
+    }
+    .pit-stub p {
+        grid-column: span 2;
+        margin: 0;
+        padding: 0.65em 0 0;
+        border: 0;
+        border-top: 2px dashed #17182070;
+        text-align: center;
+        text-wrap: balance;
+        max-width: none;
+    }
+    .pit-stub .action {
+        grid-column: span 2;
+        margin-inline: auto;
+        font-size: 20px;
+    }
+}
+@media (max-height: 680px) {
+    .splice-menu .pick {
+        padding-block: 7px;
+    }
+}
+@media (max-height: 610px) {
+    .splice-menu .pick {
+        padding-block: 5px;
+    }
+}

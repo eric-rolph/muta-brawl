@@ -321,10 +321,10 @@ function learned() {
 function nemesis() {
     modal(
         'Nemesis circuit',
-        `<div class="defense-brief"><div class="defense-rival">${portrait(data.champion, 118, true, 'victory')}<div><h3>${esc(data.champion.name)}</h3>
+        `<div class="defense-brief"><div class="defense-rival">${portrait(data.champion, 118, true, 'champion')}<div><h3>${esc(data.champion.name)}</h3>
         <b class="gold">Champion memory · ${memories[data.memory]}</b>
         <p>${data.lastTier ? 'Last title · ' + data.lastTier + ' · ' : ''}${data.defended} Nemesis ${data.defended === 1 ? 'crown' : 'crowns'}</p></div></div>
-        <p>One life. Double credits. Each rival inherits more of your champion’s body. Beat its full clone at Crown Tower to take the title.</p>${learned()}
+        <p>One life. Double credits. Each rival inherits more of your champion’s body. Beat its full clone at Crown Gate to take the title.</p>${learned()}
         <div class="defense-goal">${chimeraRules()}</div></div><div class="actions">${btn('close', 'Back', 'outline')}${data.run ? '<small>Finish this run to change circuits.</small>' : action('revenge', data.revenge ? 'Play standard' : 'Enter Nemesis')}</div>`,
         'defense'
     );
@@ -338,7 +338,7 @@ function crown(result) {
     modal(
         title,
         `<div class="center">
-        <div class="laurels">${icon('circuit')}${portrait(result.fighter, 220, true, 'victory')}</div>
+        <div class="laurels">${portrait(result.fighter, 220, true, 'champion')}</div>
         <h3>${esc(result.fighter.name)}</h3>
         <div class="stats">${stat('Wins', 6) + stat('Elite wins', result.elites) + stat('Grafts', result.grafts) + stat('Credits', result.amount.toLocaleString())}</div>
         ${result.medal ? '<strong class="chimera-won">' + (data.lastEliteMedal ? '★ Elite Chimera' : 'Chimera medal') + ' · ' + (data.titleFusion != null ? Fusion.recipes[data.titleFusion][0] + ' · ' : '') + '+750 included</strong>' : ''}${EchoUI.relaySummary(result)}
@@ -352,7 +352,7 @@ function crown(result) {
             const dot = document.createElement('i');
             dot.className = 'confetti';
             dot.style.left = Math.random() * 100 + '%';
-            dot.style.background = ['#ffce29', '#49f6ef', '#ff4971'][i % 3];
+            dot.style.background = ['#ffcf32', '#63dfcf', '#ff6247'][i % 3];
             dialog.append(dot);
             dot.animate(
                 [{ transform: 'translateY(0) rotate(0)' }, { transform: 'translateY(90vh) rotate(740deg)' }],

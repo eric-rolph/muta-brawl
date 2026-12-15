@@ -104,6 +104,7 @@ describe('Echo recording and playback', () => {
             ['jab', 'jab', 'heavy']
         );
         assert.ok(misses.every((e) => e.reason === 'range'));
+        assert.ok(misses.every((e) => e.x < enemy.x - 240), 'miss feedback belongs on the double');
         assert.ok(Math.abs(misses[1].time - misses[0].time - 0.5) < 0.012);
         assert.ok(Math.abs(misses[2].time - misses[1].time - 0.85) < 0.012);
         assert.equal(duel.echo.mark, 0);

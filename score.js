@@ -156,7 +156,7 @@
         echo.connect(right);
         echo.connect(feedback).connect(echo);
         send.connect(echo);
-        const session = (current = { bus, ctx, echo, feedback, key, heat: 0 });
+        const session = (current = { bus, ctx, echo, feedback, key, heat: 0, gain: bus.gain.value });
 
         function drum(voice, time, level, speed = 1) {
             const source = ctx.createBufferSource(),
@@ -275,6 +275,17 @@
         session.timer = setInterval(pump, 31);
     }
 
+    // Leave a brief pocket in the music for contact without cutting any
+    // scheduled notes. A second hit restarts the release from this level.
+    function impact(heavy) {
+        if (!current) return;
+        const { ctx, bus, gain } = current;
+        const now = ctx.currentTime;
+        bus.gain.cancelScheduledValues(now);
+        bus.gain.setTargetAtTime(gain * (heavy ? 0.54 : 0.66), now, 0.004);
+        bus.gain.setTargetAtTime(gain, now + (heavy ? 0.075 : 0.043), 0.042);
+    }
+
     function intensity(value) {
         if (current) current.heat = Math.min(1, Math.max(0, Number(value) || 0));
     }
@@ -349,5 +360,5 @@
         }
     }
 
-    window.Score = { start, intensity, stop, echo };
+    window.Score = { start, intensity, stop, echo, impact };
 })();

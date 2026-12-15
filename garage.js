@@ -6,6 +6,36 @@ let kFocus = 0,
     market,
     hunts,
     wager = 0;
+
+// Render the same location, including its seeded shopfronts and signs, as the
+// upcoming bout. The print is cropped by the ticket, never stretched to fit.
+function venuePrint(venue) {
+    return `<canvas class="venue-print" data-venue="${venue}" width="1260" height="648" aria-hidden="true"></canvas>`;
+}
+function GarageArt() {
+    for (const canvas of view.querySelectorAll('.venue-print')) {
+        const n = Number(canvas.dataset.venue);
+        Venues.paint(canvas.getContext('2d'), n, 1260, 648, 502, 1, Circuit.random(756 * n));
+    }
+    const stake = $('#stake');
+    if (stake) {
+        stake.oninput = () => {
+            const amount = Number(stake.value);
+            $('#payout').textContent =
+                Number.isSafeInteger(amount) && amount >= 10 && amount <= wallet.money
+                    ? EconomyUtils.calculatePayout(amount, market.odds[wager]).toLocaleString('en-US')
+                    : '—';
+        };
+        stake.oninput();
+    }
+}
+function billHead(title, button, caption = '') {
+    return `<div class="bill-head"><h2 aria-label="${title}">${Lettering.word(title)}</h2>
+        ${caption ? '<p>' + caption + '</p>' : ''}${button}</div>`;
+}
+function billName(c) {
+    return `<strong class="bill-name" aria-label="${esc(c.name)}">${Lettering.word(c.name) || esc(c.name)}</strong>`;
+}
 function lab() {
     focused = Math.min(focused, wallet.roster.length - 1);
     const c = wallet.roster[focused];
@@ -23,17 +53,34 @@ function lab() {
         if (row.right > box.right) roster.scrollLeft += row.right - box.right + 8;
         if (row.bottom > box.bottom) roster.scrollTop += row.bottom - box.bottom + 8;
     });
-    return `<section class="page"><div class="page-head"><h2>Gene Lab</h2>${action('splice', 'Splice genes', 'title="Breed two fighters"' + (wallet.roster.length < 2 ? ' disabled' : ''))}</div>
-    <div class="lab-grid">
-        <div class="roster">${wallet.roster.map((f, i) => btn('focus-' + i, portrait(f, 68) + `<div><b>${esc(f.name)}</b><small>Gen ${f.generation} · ${f.wins}W ${f.losses}L</small></div>` + (league.entrant === f ? icon('check') : ''), i === focused ? 'chosen' : '')).join('')}</div>
-        <div class="sheet"><div class="specimen">${portrait(c, 210)}
-        <div><h3>${esc(c.name)} ${btn('rename', icon('edit'), 'link', 'aria-label="Rename fighter"')}</h3>
-        <p>${esc(c.getLineageSummary())}</p>
-        ${attributes(c)}
-        <div class="line">${btn('equip', selected ? 'Back to circuit' : data.run ? 'Run in progress' : 'Select fighter', 'outline', !selected && data.run ? 'disabled' : '')}${btn('lineage', 'Lineage', 'link')}${btn('mastery', 'Fusions', 'link')}</div></div></div>
-        ${grafts.length ? '<p class="traits-help">' + grafts.join(' · ') + '</p>' : ''}
-        ${traits(c)}
-        ${!selected && wallet.roster.length > 2 ? btn('release', 'Release fighter', 'danger') : ''}
+    return `<section class="page garage">
+    ${billHead('Gene Lab', action('splice', icon('lab') + 'Splice genes', 'title="Breed two fighters"' + (wallet.roster.length < 2 ? ' disabled' : '')))}
+    <div class="lab-file">
+        <div class="roster">${wallet.roster
+            .map((f, i) =>
+                btn(
+                    'focus-' + i,
+                    `<span class="mug">${portrait(f, 148)}</span><span><b>${esc(f.name)}</b><small>Gen ${f.generation} · ${f.wins}W ${f.losses}L</small></span>` +
+                        (league.entrant === f
+                            ? icon('check') + '<span class="sr-only">Active fighter</span>'
+                            : ''),
+                    i === focused ? 'chosen' : '',
+                    `aria-pressed="${i === focused}"`
+                )
+            )
+            .join('')}</div>
+        <div class="fighter-file">
+            <div class="proof"><div class="swatch"></div>${portrait(c, 470)}</div>
+            <div class="file-name">${billName(c)} ${btn('rename', icon('edit'), 'link', 'aria-label="Rename fighter"')}</div>
+            <p>${esc(c.getLineageSummary())}</p>
+            ${action('equip', selected ? 'Back to circuit' : data.run ? 'Run in progress' : 'Select fighter', !selected && data.run ? 'disabled' : '')}
+        </div>
+        <div class="gene-file">
+            ${attributes(c)}
+            ${traits(c)}
+            ${grafts.length ? '<p class="traits-help">' + grafts.join(' · ') + '</p>' : ''}
+            <div class="file-links">${btn('lineage', 'Lineage', 'link')}${btn('mastery', 'Fusions', 'link')}
+            ${!selected && wallet.roster.length > 2 ? btn('release', 'Release fighter', 'link') : ''}</div>
         </div>
     </div></section>`;
 }
@@ -97,7 +144,7 @@ function splice() {
     const can = wallet.canAfford(BREED_COST) && chosen.size > 0 && chosen.size < 7;
     modal(
         'Splice genes',
-        `<p>Choose the parts to inherit from ${esc(b.name)}. Both parents stay on your roster.</p>
+        `<p>Pick parts from ${esc(b.name)}. Keep both parents.</p>
     <div class="specimen">${portrait(c, 136)}<div><b>${esc(a.name)} × </b>
         <select aria-label="Second parent" id="donor">${wallet.roster.map((f, i) => (i === focused ? '' : `<option value="${i}" ${i === donor ? 'selected' : ''}>${esc(f.name)}</option>`)).join('')}</select>
         ${attributes(c)}<small>${
@@ -118,9 +165,9 @@ function splice() {
                 'pick'
             )
         ).join('')}
-    <div class="actions"><small>${!wallet.canAfford(BREED_COST) ? 'Earn more credits in the circuit.' : 'Pick at least one part from each.'}</small>
+    <div class="actions"><small>${!wallet.canAfford(BREED_COST) ? 'Earn more credits in the circuit.' : can ? chosen.size + ' of 7 parts from ' + esc(b.name) : 'Pick at least one part from each.'}</small>
     ${action('breed', 'Splice ' + coin(BREED_COST), can ? '' : 'disabled')}</div>`,
-        'wide'
+        'wide splice-menu'
     );
     const readout = document.createElement('p');
     readout.className = 'traits-help';
@@ -141,7 +188,7 @@ function splice() {
 }
 function wild() {
     const a = ['Toxic', 'Volcanic', 'Cybernetic'],
-        land = ['Toxic Swamp', 'Volcanic Crater', 'Abandoned Facility'];
+        land = places.slice(1, 4);
     const rng = Circuit.random(data.seed + data.hunts * 793);
     hunts = a.map((el, i) => {
         const enemy = new Creature(Circuit.names[i + 1][Math.floor(rng() * 6)], true, el, {
@@ -153,13 +200,22 @@ function wild() {
         const style = Duel.styles[(i + data.hunts) % 5];
         return { enemy, style };
     });
-    return `<section class="page"><div class="page-head"><h2>Scavenge</h2>${btn('go-lab', icon('lab') + ' ' + esc(league.entrant.name), 'link')}</div>
-        <p>Win a wild bout to recruit your opponent. Your circuit lives and pot are safe.</p>
-        <div class="zones">${hunts
+    return `<section class="page garage">
+        ${billHead(
+            'Scavenge',
+            btn('go-lab', icon('lab') + esc(league.entrant.name), 'bill-link'),
+            'Win a wild bout to recruit your opponent. Your circuit lives and pot are safe.'
+        )}
+        <div class="hunt-bills">${hunts
             .map(
-                ({ enemy, style }, i) => `<article><h3>${land[i]}</h3>${portrait(enemy, 205, false)}
-        <h3 class="${a[i]}">${enemy.name}</h3><b>${style} · ${head(enemy).name}</b><p>${Duel.scout(style)}</p>
-        ${action('hunt-' + i, 'Challenge')}</article>`
+                ({ enemy, style }, i) => `<article class="hunt-bill">
+                    <div class="hunt-window">${venuePrint(2 + i)}${portrait(enemy, 420, false, 'idle', Beasts.alternate(league.entrant, enemy))}
+                        <h3>${icon('pin')}${land[i]}</h3></div>
+                    ${billName(enemy)}
+                    <b>${style} · ${head(enemy).name}</b>
+                    <p>${Duel.scout(style)}</p>
+                    ${action('hunt-' + i, 'Challenge', 'aria-label="Challenge ' + esc(enemy.name) + '"')}
+                </article>`
             )
             .join('')}</div></section>`;
 }
@@ -196,21 +252,32 @@ function book() {
 function pit() {
     const m = book(),
         stats = wallet.arenaStats;
-    return `<section class="page"><div class="page-head"><h2>The Pit</h2>${btn('bets', 'History · ' + stats.betsWon + 'W ' + stats.betsLost + 'L', 'outline')}</div>
-    <p>Back a fighter with game credits. Watch the AI bout and time a single adrenaline boost.</p>
-    <div class="market">${m.pair
-        .map((c, i) =>
-            btn(
-                'bet-' + i,
-                `${portrait(c, 210, !i)}<strong>${c.name}</strong>
-        <span>${m.styles[i]} · ${head(c).name}</span><b>${m.odds[i].toFixed(2)}×</b>`,
-                i === wager ? 'chosen' : ''
+    return `<section class="page garage">
+    ${billHead(
+        'The Pit',
+        btn('bets', icon('pit') + 'History · ' + stats.betsWon + 'W ' + stats.betsLost + 'L', 'bill-link'),
+        'Back a fighter with game credits. Watch ringside and time your one adrenaline boost.'
+    )}
+    <div class="pit-bill">${venuePrint(5)}
+        <span class="bill-vs">${Lettering.vs()}</span>
+        ${m.pair
+            .map((c, i) =>
+                btn(
+                    'bet-' + i,
+                    `${portrait(c, 500, !i, 'idle', i && Beasts.alternate(m.pair[0], c))}
+                <span class="pit-side-odds">${icon('check')}${m.odds[i].toFixed(2)}×</span>
+                <span class="pit-side-name">${billName(c)}${m.styles[i]} · ${head(c).name}</span>`,
+                    'pit-side',
+                    `aria-pressed="${i === wager}"`
+                )
             )
-        )
-        .join('')}</div>
-    <div class="actions"><label>Stake <input id="stake" type="number" min="10" max="${wallet.money}" step="1" value="${Math.min(100, wallet.money)}"></label>
-    ${action('watch', 'Back ' + m.pair[wager].name, wallet.money < 10 ? 'disabled' : '')}</div>
-    <p class="center">${wallet.money < 10 ? 'Earn credits in the free circuit.' : 'Returns include your stake. Odds estimated from 32 exhibition bouts.'}</p></section>`;
+            .join('')}</div>
+    <div class="pit-stub">
+        <label>Stake <input id="stake" type="number" inputmode="numeric" min="10" max="${wallet.money}" step="1" value="${Math.min(100, wallet.money)}"></label>
+        <label>Win return <output id="payout" for="stake"></output></label>
+        <p>${wallet.money < 10 ? 'Earn credits in the free circuit.' : 'Returns include your stake. Odds estimated from 32 exhibition bouts.'}</p>
+        ${action('watch', 'Back ' + m.pair[wager].name, wallet.money < 10 ? 'disabled' : '')}
+    </div></section>`;
 }
 function watch() {
     const stake = Number($('#stake').value);
@@ -259,6 +326,7 @@ function garage(act, k) {
         case 'focus':
             focused = +k;
             render();
+            $('.roster .chosen')?.focus({ preventScroll: true });
             break;
         case 'lineage':
             lineage();
@@ -302,12 +370,15 @@ function garage(act, k) {
             chosen = new Set(['Head', 'LeftArm', 'RightArm']);
             splice();
             break;
-        case 'inherit':
+        case 'inherit': {
+            const top = dialog.scrollTop;
             kFocus = PART_TYPES.indexOf(k);
             chosen.has(k) ? chosen.delete(k) : chosen.add(k);
             splice();
+            dialog.scrollTop = top;
             document.querySelectorAll('.pick')[kFocus].focus({ preventScroll: true });
             break;
+        }
         case 'breed':
             if (chosen.size === 0 || chosen.size === 7 || !wallet.canAfford(BREED_COST)) return;
             wallet.money -= BREED_COST;
@@ -328,10 +399,13 @@ function garage(act, k) {
             break;
         }
         case 'bet': {
-            const stake = $('#stake').value;
             wager = +k;
-            render();
-            $('#stake').value = stake;
+            // Keep keyboard focus and the edited stake when switching tickets.
+            view.querySelectorAll('.pit-side').forEach((side, i) => {
+                side.setAttribute('aria-pressed', String(i === wager));
+            });
+            $('[data-act=watch] span').textContent = 'Back ' + market.pair[wager].name;
+            $('#stake').oninput();
             break;
         }
         case 'watch':

@@ -263,7 +263,7 @@ class Echo {
         }
         if (reason) {
             this.lastMiss = reason;
-            return this.emit(ring, 'echoMiss', move, { reason, ...details });
+            return this.emit(ring, 'echoMiss', move, { reason, x: this.ghost.x, ...details });
         }
 
         // Never stagger or displace the opponent. Even three heavies cannot

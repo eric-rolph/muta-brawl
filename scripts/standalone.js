@@ -35,8 +35,8 @@ const licenses = ['barlow', 'anton'].map((font) => read('assets/fonts/' + font +
 const html = read('index.html')
     .replace(/<!-- Retain the site's analytics[\s\S]*?<\/script>/, '')
     .replace(
-        /<link rel="stylesheet" href="theater.css"\s*\/?>/,
-        () => '<style>\n' + read('theater.css') + '\n</style>'
+        /<link rel="stylesheet" href="(garage|guide|theater)\.css"\s*\/?>/g,
+        (_, file) => '<style>\n' + read(file + '.css') + '\n</style>'
     )
     .replaceAll('assets/mark.svg', uri('assets/mark.svg'))
     .replace(
@@ -44,6 +44,7 @@ const html = read('index.html')
         () => '<style>\n' + sheet + '\n</style>\n<!--\n' + licenses + '\n-->'
     )
     .replace(/<script src="([^"]+)"><\/script>/g, (_, name) => script(name));
-if (html.includes('<script src=') || html.includes('<link rel="stylesheet"')) throw Error('Unresolved assets');
+if (html.includes('<script src=') || html.includes('<link rel="stylesheet"'))
+    throw Error('Unresolved assets');
 fs.writeFileSync(output, html);
 console.log('Wrote ' + output + ' (' + Math.round(Buffer.byteLength(html) / 1024) + ' KiB)');

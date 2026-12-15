@@ -18,8 +18,8 @@ dialog.theater {
 }
 .film {
     overflow: hidden;
-    background: #0d0b23;
-    border: 1px solid #595279;
+    background: #14151a;
+    border: 1px solid #5b5b5f;
     border-radius: 9px;
 }
 .film-head,
@@ -33,7 +33,7 @@ dialog.theater {
 }
 .film-head {
     padding: 0.48em 0.85em;
-    background: linear-gradient(105deg, #362e50, #211d3c);
+    background: var(--fibre) #2a2b30;
     gap: 0.75em;
 }
 .film-head b {
@@ -43,7 +43,7 @@ dialog.theater {
     letter-spacing: 0.035em;
 }
 .film + .film .film-head b {
-    color: #d8ceff;
+    color: #e7d9be;
 }
 .film-head span {
     color: var(--muted);
@@ -92,7 +92,7 @@ dialog.theater {
     inset-inline: 0;
     height: 0.42em;
     transform: skew(-9deg);
-    background: linear-gradient(to right, var(--side) var(--hp), #433857 var(--hp));
+    background: linear-gradient(to right, var(--side) var(--hp), #52423e var(--hp));
 }
 .film-hud div + div {
     flex-direction: row-reverse;
@@ -125,7 +125,7 @@ dialog.theater {
     height: 32px;
     min-width: 0;
     flex: 1;
-    background: linear-gradient(to right, var(--gold) var(--played), #53496e var(--played)) center / 100% 6px
+    background: linear-gradient(to right, var(--gold) var(--played), #484a4f var(--played)) center / 100% 6px
         no-repeat;
     accent-color: var(--gold);
     cursor: pointer;
@@ -138,14 +138,14 @@ dialog.theater {
     border: 3px solid #fff3bd;
     border-radius: 50%;
     background: var(--gold);
-    box-shadow: 0 1px 6px #0d081e;
+    box-shadow: 0 1px 6px #080910;
 }
 .film-controls {
     gap: 0.5em;
 }
 .film-controls button {
-    border: 1px solid #635d89;
-    background: #272342;
+    border: 1px solid #7e786e;
+    background: #292a31;
     padding-inline: 0.9em;
     border-radius: 7px;
     min-height: 42px;
@@ -179,7 +179,7 @@ dialog.theater {
 }
 .film-controls [aria-pressed='true'] {
     color: var(--cyan);
-    background: #164650;
+    background: #154644;
     border-color: var(--cyan);
 }
 @media (max-width: 680px) and (orientation: portrait) {

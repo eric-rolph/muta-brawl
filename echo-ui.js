@@ -74,7 +74,7 @@ const EchoUI = (() => {
             'Echo donor',
             `
             <div class="echo-relay"><b>${relay.length === 4 ? 'Full relay!' : 'Relay ' + relay.length + ' / 4'}</b>${ELEMENT_TYPES.map((el) => '<span class="' + el + '">' + (relay.includes(el) ? '✓ ' : '') + el + '</span>').join('')}</div>
-            <div class="echo-scroll"><p class="echo-how">Spend <b>40 meter</b> with <kbd>${Pad.key('echo', 'U')}</kbd> once per fight. <b>Roster</b> repeats your last three jabs and heavies. <b>Borrow</b> locks in the rival’s saved sequence. Try it after a parry, then hit the mark within <b>1.4s</b>.</p>
+            <div class="echo-scroll"><p class="echo-how">Spend <b>40 meter</b> with <kbd>${Pad.touch ? 'Echo' : Pad.key('echo', 'U')}</kbd> once per fight. <b>Roster</b> repeats your last three jabs and heavies. <b>Borrow</b> locks in the rival’s saved sequence. Try it after a parry, then hit the mark within <b>1.4s</b>.</p>
             ${cloneForecast(true)}
             <div class="echo-choices">${ELEMENT_TYPES.map((el) => card(el, donors)).join('')}</div>
             <p>Trigger a reaction and win to borrow that rival’s moves for this run. Each new reaction adds 25, 50, 75 then 100 credits. Match your left arm to boost a jab reaction, right for heavy.</p></div>
@@ -106,7 +106,7 @@ const EchoUI = (() => {
     }
     function update(duel) {
         const e = duel.echo,
-            k = Pad.key('echo', 'U');
+            k = Pad.touch ? 'Echo' : Pad.key('echo', 'U');
         const trait = Duel.echoTrait(e.element);
         const state = e.reacted
             ? 'linked'
@@ -133,9 +133,9 @@ const EchoUI = (() => {
                 marked: guard ? 'Marked' : 'Strike!',
                 playing: 'Live',
                 used: 'Spent',
-                armed: 'Echo · ' + k,
+                armed: Pad.touch ? 'Tap Echo' : 'Echo · ' + k,
                 wait: 'Wait',
-                open: 'Now · ' + k,
+                open: Pad.touch ? 'Echo now!' : 'Now · ' + k,
             }[state] || 'Echo · 40'
         );
         read.querySelectorAll('i').forEach((node, i) => {
@@ -146,7 +146,9 @@ const EchoUI = (() => {
                     ? 'AC'
                     : 'GS'
                 : move
-                  ? Pad.key(move, move === 'jab' ? 'J' : 'K')
+                  ? Pad.touch
+                      ? move === 'jab' ? 'Jab' : 'Heavy'
+                      : Pad.key(move, move === 'jab' ? 'J' : 'K')
                   : '·';
             node.className = !move ? '' : e.spent && i < e.cursor ? 'played' : finisher ? e.signature : move;
         });
@@ -167,20 +169,16 @@ const EchoUI = (() => {
             );
         }
         if (e.warning) return 'Your ' + e.warning.name + ' · Keep them in the cyan lane!';
+        const call = Pad.touch ? 'Tap Echo' : 'Echo (' + Pad.key('echo', 'U') + ')';
         if (e.ready && e.signature)
-            return (
-                Echo.signatures[e.signature].name +
-                ' ready · Call Echo (' +
-                Pad.key('echo', 'U') +
-                ') after a stagger.'
-            );
+            return Echo.signatures[e.signature].name + ' ready · ' + call + ' after a stagger.';
         if (e.ghost && !e.reacted) {
             if (foe.state === 'guard') return 'Guarded! Break through with Heavy.';
             return 'Watch for the mark. Strike with your Echo!';
         }
         if (!first || !e.ready || fighter.meter === 100) return '';
         if (opportunity(duel) === 'open')
-            return 'Staggered! Echo (' + Pad.key('echo', 'U') + ') now, then hit the mark.';
+            return 'Staggered! ' + call + ' now, then hit the mark.';
         return 'Save Echo for a stagger. Parry or land a heavy first.';
     }
     function relaySummary(r) {
