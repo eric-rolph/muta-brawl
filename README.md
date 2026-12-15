@@ -1,37 +1,82 @@
-# Muta-Brawl
+# Muta-Brawl — Undercity Circuit
 
-A browser-based genetic manipulation, creature breeding, and underground arena betting game built with vanilla HTML5 Canvas, CSS3, and JavaScript.
+A single-player arcade fighter and monster breeding game. Pick a fighter, climb six arenas and steal a new gene after each win. Cash out early to bank your credits and keep the hybrid, or risk it all on the crown.
 
-## Features
-- **Gene Lab, CRISPR Splicing & Pedigree Tracking:** Inspect each creature's anatomy (Head, Torso, Arms, Legs, Tail), elemental affinities (`Normal`, `Toxic`, `Volcanic`, `Cybernetic`), combat W/L record, generation, parents, multi-generation ancestry, and mutation traits. Select two creatures to splice offspring with randomized traits and mutation rolls, or heal damaged fighters.
-- **Wasteland Scavenging:** Launch expeditions to the Toxic Swamp, Volcanic Crater, and Abandoned Facility to recruit feral elemental creatures or salvage scrap credits.
-- **The Underground Pit:** Preview upcoming matchups (including bouts featuring your own healthy roster fighters), wager credits with dynamic odds, watch real-time physics combat with critical hits and destructible/severable body parts, trigger a mid-match Coach Adrenaline boost, and review your persisted arena record & bout history.
-- **Procedural Web Audio SFX:** Zero-dependency Web Audio synthesizer for breeding chimes, mutation zaps, combat hits/crits, adrenaline boosts, coin clicks, and victory/defeat fanfares, with a persisted Mute/Unmute toggle in the HUD.
-- **Versioned `localStorage` Persistence & Reset:** Credits, creature rosters (genetics, stats, win/loss records, pedigree/mutations), arena history/counters, and audio mute preference automatically save under `muta-brawl:v1` with schema validation, corrupt-save recovery, and an in-app Reset Save confirmation dialog.
+## Play
 
-## Running Locally
-Muta-Brawl is a zero-build static web app. Serve the repository directory with any local HTTP server:
+Open `index.html` in a modern browser or serve this folder locally for a stable save location.
 
-```bash
+```sh
 python -m http.server 8080
 ```
 
-Then open `http://localhost:8080` in your browser.
+Visit [localhost on port 8080](http://localhost:8080). For a single offline HTML file with all scripts, art, fonts and music included, run the following command with Node.
 
-## Running Tests
-Unit tests use Node's built-in test runner (`node --test`) with zero external dependencies:
+```sh
+node scripts/standalone.js Muta-Brawl.html
+```
 
-```bash
+All game assets are local. The hosted HTTPS version retains the site's Cloudflare analytics. The standalone build omits analytics. No account, external game service or runtime package installation is required.
+
+## Controls
+
+Use the onscreen buttons, a keyboard, or a standard-mapped gamepad. The gamepad labels below use Xbox-style button names. Press a controller button to wake it up in your browser.
+
+| Action | Keyboard | Gamepad | Timing |
+| --- | --- | --- | --- |
+| Move | A / D or left / right | Stick or D-pad | Release to close the distance automatically |
+| Jab | J | X | Hold for a three-hit chain |
+| Heavy | K | Y | Break a guard or follow two jabs for a faster finisher |
+| Guard | L | LB | Hold to block jabs. Tap just before contact to parry |
+| Dodge | Space | A | Retreat, or hold toward a rival to cross behind |
+| Special | I | B | Spend a full meter on the move from your fighter’s head |
+| Pause | Escape or P | Menu | Resume or explicitly forfeit |
+| Pit boost | Space | A | Grant your pick up to 60 meter once per wager |
+
+The cyan marker tracks you when fighters switch sides. At the bell the higher percentage of health wins. **Practice** has six guided drills and free sparring. The last drill teaches the timing for Crownquake.
+
+## Build a champion
+
+- **Circuit.** Choose a standard rival or risk the elite matchup for a larger pot. Click a fighter's name for its moves, combat stats and a scouting report. Your first loss leaves one life. Lose the second and the run's pot and grafts disappear. Entry is free and every bout starts at full health.
+- **Grafts.** Take one of up to three distinct traits after a win or add 50 credits to the pot. Matching all seven elements offers a charged special for the next bout instead. The sixth win cashes out automatically. Your original always stays on the roster.
+- **Build.** Each pair of elements unlocks a fusion technique. Pick one to use. Having three or four elements increases its strength. Trigger it and win to earn a mastery mark. An optional 300-credit catalyst trades one stat for another for the rest of a run.
+- **Nemesis.** After a crown, take on a one-life, double-credit circuit. Rivals inherit parts and fighting habits from your previous champion. Face that champion's clone in the finale.
+- **Gene Lab.** Select a fighter, choose a second parent and select inherited parts. A splice costs 200 credits. Both parents stay on the roster. The lab also tracks ancestry, roster records and mutations.
+- **Scavenge.** Win a wild bout in one of three habitats to recruit that opponent. These fights use the roster original and leave the circuit unchanged.
+- **The Pit.** Wager game credits on an AI fight. Odds are estimated from 32 exhibitions. A return includes the stake. History shows the net result.
+- **Record.** Select the wallet or bout progress to review results, check mastery and replay the last completed circuit bout at half, normal or double speed.
+
+## Saves
+
+Progress stays in the browser under `muta-brawl:v1`. Existing rosters, lineage, credits, Pit history and mute settings carry over on the same browser origin. Legacy injuries heal on migration. The game saves pending drafts, drill marks and inputs from active Circuit and Pit bouts. Reloading during a bout restores it paused. Closing a tab abruptly can lose the most recent inputs since the last checkpoint. Replay uses seeded simulation and does not settle bets or awards.
+
+Saves are specific to the browser profile and origin. A file opened directly, a localhost server and a deployed site can each have different storage. Settings includes an explicit reset confirmation.
+
+## Development
+
+```sh
 node --test tests/*.test.js
 ```
 
-## Project Structure
-- `index.html` — Application shell, HUD controls, Reset modal, and views (Scavenge, Gene Lab, The Pit)
-- `main.css` — Cyberpunk glassmorphism UI, pedigree badges, and responsive layout
-- `genetics.js` — Creature anatomy, elemental traits, CRISPR breeding, pedigree/lineage tracking, and Canvas renderer
-- `audio.js` — Zero-dependency procedural Web Audio API sound effects synthesizer
-- `economy.js` — Credit ledger, roster management, scavenging, arena stats/history, and versioned `localStorage` persistence
-- `combat.js` — Real-time physics arena loop, deterministic simulation, AI combat, limb severing, and HUD updates
-- `game.js` — View routing, lab/lineage inspection, match generation, betting, audio triggers, and notifications
-- `tests/` — Automated `node --test` unit test suite covering genetics, combat, economy, persistence, and audio
-- `assets/` — Generated background artwork for each view
+The tests use Node’s built-in test runner. The Cloudflare workflow also checks syntax and builds a standalone copy before deployment.
+
+| Files | Responsibility |
+| --- | --- |
+| `duel.js`, `fusion.js`, `drills.js` | Fixed-step combat, rival decisions, signature attacks, hybrid effects and practice |
+| `circuit.js`, `tape.js` | Run progression, reward settlement, champion memory and deterministic input replay |
+| `genetics.js`, `economy.js` | Creature and save formats, roster, breeding and wallet |
+| `game.js`, `builds.js`, `garage.js`, `controller.js` | Screen flow, player input, loadouts, splicing and side modes |
+| `beasts.js`, `scene.js`, `venues.js` | Articulated character animation, effects, camera and original Canvas environments |
+| `audio.js`, `score.js` | Web Audio effects and six original adaptive arrangements |
+| `combat.js` | Original simulator retained for compatibility and its regression tests. The playable modes use `Duel` |
+
+## Blender assets
+
+`art/sculpt.py` builds the four species and renders the 4×4 transparent WebP atlases consumed by the browser. Run only in a dedicated Python environment, since the generator creates fresh Blender scenes. The shipped atlases were rendered with Blender 5.3.1 through its Python module.
+
+```sh
+python -m pip install bpy==5.3.1
+python art/sculpt.py Normal Toxic Volcanic Cybernetic
+```
+
+The rigs select and animate separate layers for head, jaw, eyes, torso, limbs, tail and crown. A graft swaps the relevant art and ability together. The included Anton and Barlow fonts are distributed under the SIL Open Font License. See `assets/fonts/` for both notices.
