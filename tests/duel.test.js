@@ -295,3 +295,404 @@ describe('Signature moves and champion memories', () => {
         }
     });
 });
+
+describe('Flurry learns repeated openings', () => {
+    function challenge(policy, echo = 'Toxic') {
+        const { duel, p, enemy, events } = match({ training: false, style: 'Flurry', level: 2, echo });
+        let read = false,
+            opening = false,
+            punished = false;
+        for (let i = 0; i < 3600 && duel.winner === null; i++) {
+            if (enemy.reading || enemy.intent === 'PARRY') read = true;
+            const open = enemy.openFor > 0 && !enemy.parry && !enemy.buff;
+            if (open) opening = true;
+            const prior = events.length;
+            const wait = policy === 'bait' && (enemy.intent || enemy.parry);
+            const heavy = policy === 'repeat' || p.chain === 2;
+            duel.step(1 / 60, wait ? {} : { heavy, jab: !heavy });
+            if (open && events.slice(prior).some((e) => e.type === 'hit' && e.source === 0)) punished = true;
+        }
+        return { duel, read, opening, punished, events };
+    }
+    it('telegraphs and parries repeated heavy attacks', () => {
+        const trial = challenge('repeat');
+        assert.ok(trial.read);
+        assert.ok(trial.events.some((e) => e.type === 'parry' && e.source === 1 && e.move === 'heavy'));
+    });
+    it('leaves a real opening when the player stops at the warning', () => {
+        const trial = challenge('bait');
+        assert.ok(trial.read && trial.opening && trial.punished);
+    });
+    it('keeps the old opponent behavior for pre-Echo tapes', () => {
+        const trial = challenge('repeat', null);
+        assert.equal(trial.duel.flurryRead, false);
+        assert.equal(trial.opening, false);
+    });
+});
+
+describe('Nemesis inherited finisher', () => {
+    function clone(signature, options = {}) {
+        return match({
+            training: false,
+            style: 'Apex',
+            level: 6,
+            rules: 2,
+            inheritance: { name: 'Magma', signature },
+            ...options,
+        });
+    }
+
+    function secondMove(signature, side, options) {
+        const fixture = clone(signature, options);
+        const { duel, p, enemy } = fixture;
+        p.x = side > 0 ? 122 : 1078;
+        enemy.x = p.x + side * 250;
+        enemy.hp = Math.floor(enemy.maxHp * 0.7);
+        duel.hazardCount = 1;
+        duel.hazardWait = 0;
+        duel.step(1 / 120, { guard: true });
+        assert.ok(duel.hazard);
+        return fixture;
+    }
+
+    function resolve(duel, buttons = () => ({})) {
+        for (let i = 0; i < 420 && duel.hazard; i++) duel.step(1 / 120, buttons(duel.hazard));
+        assert.equal(duel.hazard, null);
+    }
+
+    for (const signature of ['Viper', 'Phantom']) {
+        const acid = signature === 'Viper';
+        const name = acid ? 'Acid Wake' : 'Ghost Step';
+        for (const side of [-1, 1]) {
+            const wall = side === 1 ? 'left' : 'right';
+            it(name + ' keeps its timing, movement, hit area and damage at the ' + wall + ' wall', () => {
+                const { duel, p, enemy, events } = secondMove(signature, side, { difficulty: 1.2 });
+                const h = duel.hazard;
+                assert.equal(h.name, name);
+                assert.equal(h.inherited, true);
+                assert.equal(h.donor, 'Magma');
+                assert.equal(h.signature, signature);
+                assert.equal(h.blockable, !acid);
+                assert.equal(h.duration, (acid ? 1.18 : 1.08) / Math.sqrt(1.2));
+                assert.equal(h.radius, acid ? 160 : 178);
+                assert.equal(h.color, acid ? '#b7f53a' : '#d77dff');
+                assert.equal(h.x, p.x);
+                assert.equal(h.direction, acid ? undefined : side);
+                assert.ok(h.hint.includes('Magma'));
+                if (!acid) assert.ok(h.hint.includes('Guard or run ' + (side > 0 ? 'right' : 'left')));
+                assert.ok(Duel.danger(h, p.x));
+                assert.ok(!Duel.danger(h, p.x + side * (h.radius + 1)));
+                assert.equal(events.find((e) => e.type === 'warning').inherited, true);
+                advance(duel, 30);
+                assert.equal(enemy.x, acid ? h.start + side * 145 : h.warp);
+                resolve(duel);
+                const hit = events.find((e) => e.type === 'hazardHit');
+                assert.equal(hit.inherited, true);
+                assert.equal(hit.name, name);
+                assert.equal(hit.damage, Math.round((acid ? 32 : 39) * 1.2));
+                assert.equal(p.hp, p.maxHp - hit.damage);
+                assert.equal(p.venom, acid ? 1.5 : 0);
+                assert.equal(p.vy, 0);
+                assert.equal(duel.hazardWait, 2.8);
+                assert.equal(duel.style, 'Apex');
+            });
+
+            it(name + ' rewards a walk or a late dodge at the ' + wall + ' wall', () => {
+                for (const dodge of [false, true]) {
+                    const { duel, p, enemy, events } = secondMove(signature, side);
+                    resolve(duel, (h) =>
+                        dodge ? { dodge: h.progress > 0.91 } : { left: side < 0, right: side > 0 }
+                    );
+                    const miss = events.find((e) => e.type === 'hazardMiss');
+                    assert.equal(miss.name, name);
+                    assert.equal(miss.donor, 'Magma');
+                    assert.equal(miss.inherited, true);
+                    assert.ok(!miss.blocked);
+                    assert.equal(
+                        events.some((e) => e.type === 'evade'),
+                        dodge
+                    );
+                    assert.equal(p.hp, p.maxHp);
+                    assert.equal(p.poison, 0);
+                    assert.equal(p.meter, 24);
+                    assert.equal(enemy.state, 'hurt');
+                    assert.equal(enemy.duration, acid ? 1.27 : 1.05);
+                    assert.equal(duel.hazardWait, 2.8);
+                }
+            });
+        }
+
+        it(name + ' replaces only the middle quake and leaves the two Aftershock pulses intact', () => {
+            const { duel, p, enemy, events } = clone(signature);
+            for (const [hp, expected] of [
+                [1, 'Crownquake'],
+                [0.7, name],
+                [0.35, 'Aftershock'],
+            ]) {
+                if (hp < 1) duel.damage(enemy, enemy.hp - Math.floor(enemy.maxHp * hp));
+                for (let i = 0; i < 540 && !duel.hazard; i++) duel.step(1 / 60, { guard: true });
+                const h = duel.hazard;
+                assert.equal(h.name, expected);
+                assert.equal(!!h.inherited, hp === 0.7);
+                if (hp === 1) assert.equal(h.duration, 1.3);
+                if (hp === 0.35) {
+                    assert.equal(h.duration, 1.65);
+                    assert.equal(h.pulse, 1);
+                    assert.equal(h.safeCenter, true);
+                }
+                resolve(duel, (zone) => {
+                    if (!Duel.danger(zone, p.x)) return {};
+                    const direction = zone.safeCenter
+                        ? Math.sign(zone.x - p.x)
+                        : zone.direction || (zone.x < 600 ? 1 : -1);
+                    return { right: direction > 0, left: direction < 0 };
+                });
+            }
+            assert.equal(events.filter((e) => e.type === 'hazardPulse').length, 1);
+            assert.equal(events.filter((e) => e.type === 'hazardMiss').length, 3);
+            assert.equal(events.filter((e) => e.type === 'phase').length, 1);
+        });
+    }
+
+    it('lets guard stop a copied slash but not the original or acid, with a smaller reward', () => {
+        for (const side of [-1, 1]) {
+            for (const conduit of [false, true]) {
+                const { duel, p, enemy, events } = secondMove('Phantom', side);
+                if (conduit) p.genes.Tail = 'Cybernetic';
+                resolve(duel, () => ({ guard: true }));
+                assert.equal(p.hp, p.maxHp);
+                assert.equal(p.meter, conduit ? 17 : 5);
+                assert.equal(enemy.duration, 0.65);
+                assert.equal(events.filter((e) => e.type === 'hazardMiss' && e.blocked).length, 1);
+                assert.ok(!events.some((e) => e.type === 'evade' || e.type === 'hazardHit'));
+            }
+            for (const [signature, style] of [
+                ['Phantom', 'Phantom'],
+                ['Viper', 'Apex'],
+            ]) {
+                const { duel, p } = secondMove(signature, side, { style });
+                resolve(duel, () => ({ guard: true }));
+                assert.equal(p.hp, p.maxHp - (signature === 'Viper' ? 32 : 39));
+            }
+        }
+    });
+
+    it('skips the copy on a burst through half health, preserving the frenzy opener', () => {
+        const { duel, enemy, events } = clone('Viper');
+        duel.hazardCount = 1;
+        duel.hazardWait = 0;
+        duel.damage(enemy, enemy.hp - Math.floor(enemy.maxHp * 0.32));
+        for (let i = 0; i < 400 && !duel.hazard; i++) duel.step(1 / 60);
+        assert.equal(events.find((e) => e.type === 'windup').move, 'special');
+        assert.equal(events.filter((e) => e.type === 'warning').length, 1);
+        assert.equal(duel.hazard.name, 'Aftershock');
+        assert.equal(duel.hazard.pulse, 1);
+        assert.equal(duel.hazardCount, 3);
+    });
+
+    it('leaves ordinary, legacy and invalid setups with the original middle Crownquake', () => {
+        for (const opts of [
+            { rules: 1 },
+            { level: 5 },
+            { inheritance: undefined },
+            { inheritance: { signature: 'Apex', name: 'Magma' } },
+            { inheritance: { signature: 'Phantom', name: '<script>' } },
+            { inheritance: { signature: 'Viper', name: '' } },
+        ]) {
+            const { duel, events } = secondMove('Phantom', 1, opts);
+            assert.equal(duel.inheritance, null);
+            assert.equal(duel.hazard.name, 'Crownquake');
+            assert.equal(duel.hazard.duration, 1.3);
+            assert.equal(duel.hazard.inherited, undefined);
+            assert.ok(events.every((e) => !('inherited' in e)));
+        }
+        for (const opts of [{ training: true }, { autoStyle: 'Phantom' }, { style: 'Viper' }]) {
+            assert.equal(clone('Phantom', opts).duel.inheritance, null);
+        }
+    });
+});
+
+describe('Aftershock', () => {
+    function lastWave(side, strategy, rules = 2) {
+        const { duel, p, enemy, events } = match({
+            training: false,
+            rules,
+            style: 'Apex',
+            level: 6,
+            difficulty: 1.2,
+            catalyst: 2,
+            echo: 'Toxic',
+        });
+        enemy.hp = Math.round(enemy.maxHp * 0.29);
+        enemy.phase = 2;
+        duel.hazardCount = 2;
+        duel.hazardWait = 0;
+        p.x = side === 1 ? 122 : 1078;
+        enemy.x = p.x + side * 300;
+        duel.step(1 / 60);
+        const { x } = duel.hazard;
+        let t = 0;
+        while (duel.hazard && t++ < 300) {
+            const h = duel.hazard;
+            assert.equal(h.x, x);
+            const towards = strategy === 'hold' && t > 19 && Math.abs(p.x - x) > 28;
+            duel.step(1 / 60, {
+                left: towards && x < p.x,
+                right: towards && x > p.x,
+                dodge: strategy === 'late' && h.progress > 0.91 && h.pulse !== 2,
+            });
+        }
+        assert.equal(duel.hazard, null);
+        return { p, enemy, events: events.map((e) => e.type).filter((type) => type.startsWith('hazard')) };
+    }
+    for (const side of [-1, 1]) {
+        it(
+            'leaves a walkable escape even with a slow build at the ' +
+                (side === 1 ? 'left' : 'right') +
+                ' wall',
+            () => {
+                const { p, enemy, events } = lastWave(side, 'hold');
+                assert.ok(Math.abs(p.x - enemy.x) > 170, 'boss lands outside the safe gap');
+                assert.equal(p.hp, p.maxHp);
+                assert.deepEqual(events, ['hazardPulse', 'hazardMiss']);
+            }
+        );
+        it(
+            'punishes a last-second neutral dodge only once at the ' +
+                (side === 1 ? 'left' : 'right') +
+                ' wall',
+            () => {
+                assert.deepEqual(lastWave(side, 'late').events, ['hazardPulse', 'hazardHit']);
+                assert.deepEqual(lastWave(side, 'idle').events, ['hazardHit']);
+            }
+        );
+    }
+    it('uses a single pulse for a legacy recording', () => {
+        assert.deepEqual(lastWave(1, 'late', 1).events, ['hazardMiss']);
+    });
+});
+
+describe('Nemesis counterplay', () => {
+    const challenge = (options = {}) =>
+        match({ training: false, style: 'Slugger', level: 1, rules: 2, sequence: 'JJK', ...options });
+    it('names its predicted finisher before the player commits to the third attack', () => {
+        const { duel, p, enemy, events } = challenge();
+        for (let n = 0; n < 60 && p.chain < 2; n++) duel.step(1 / 60, { jab: true });
+        assert.equal(duel.sequence, 'JJ');
+        assert.equal(enemy.counterMove, 'Heavy');
+        assert.equal(enemy.intent, 'PARRY');
+        advance(duel, 35, { heavy: true });
+        assert.ok(events.some((e) => e.type === 'parry' && e.source === 1 && e.move === 'heavy'));
+        assert.equal(duel.strings.JJK, undefined);
+    });
+    it('catches precisely the learned finisher at every body and catalyst speed', () => {
+        for (const body of ELEMENT_TYPES)
+            for (const catalyst of [0, 2, 3])
+                for (const sequence of ['JJJ', 'JJK'])
+                    for (const move of ['jab', 'heavy']) {
+                        const { duel, p, enemy, events } = match(
+                            { training: false, style: 'Slugger', level: 1, rules: 2, sequence, catalyst },
+                            body
+                        );
+                        for (let n = 0; n < 90 && p.chain < 2; n++) duel.step(1 / 60, { jab: true });
+                        assert.equal(enemy.counterMove, sequence === 'JJJ' ? 'Jab' : 'Heavy');
+                        const offset = events.length;
+                        advance(duel, 49, { [move]: true });
+                        const response = events
+                            .slice(offset)
+                            .find((e) => e.type === 'hit' || e.type === 'parry');
+                        const predicted = (move === 'jab') === (sequence === 'JJJ');
+                        assert.equal(
+                            response?.type,
+                            predicted ? 'parry' : 'hit',
+                            [body, catalyst, sequence, move].join(' ')
+                        );
+                        assert.equal(response.source, predicted ? 1 : 0);
+                    }
+    });
+    it('exposes an opening when the player holds back', () => {
+        const { duel, p, enemy, events } = challenge();
+        for (let n = 0; n < 60 && p.chain < 2; n++) duel.step(1 / 60, { jab: true });
+        advance(duel, 40);
+        assert.ok(enemy.openFor && !enemy.parry);
+        advance(duel, 32, { heavy: true });
+        assert.ok(events.some((e) => e.type === 'hit' && e.source === 0 && e.move === 'heavy'));
+        assert.equal(duel.strings.JJK, 1);
+    });
+    it('ignores a corrupt or absent champion sequence and never adds it to older tapes', () => {
+        for (const options of [{ sequence: '???' }, { sequence: null }, { rules: 1 }]) {
+            const { duel, p, enemy } = challenge(options);
+            for (let n = 0; n < 60 && p.chain < 2; n++) duel.step(1 / 60, { jab: true });
+            assert.equal(duel.legacy, null);
+            assert.ok(!enemy.counterMove);
+        }
+    });
+    it('recognizes a repeated jab into heavy in a Flurry bout without a prior crown', () => {
+        const { duel, p, enemy } = challenge({ style: 'Flurry', level: 2, sequence: null });
+        for (let n = 0; n < 3600 && duel.winner === null; n++) {
+            duel.step(1 / 60, p.chain ? { heavy: true } : { jab: true });
+            if (enemy.counterMove === 'Heavy') return;
+        }
+        assert.fail('Expected a warning when alternating');
+    });
+});
+
+describe('Nemesis adapts to a bluff', () => {
+    it('stops offering free parries once baited, and only trusts the original finish after two more clean repeats', () => {
+        const { duel, p, enemy } = match({
+            training: false,
+            style: 'Slugger',
+            level: 1,
+            rules: 2,
+            sequence: 'JJK',
+        });
+        const ai = duel.brains[1];
+        // Only throw the heavy at the first OPEN. This delayed hit must not
+        // make the opponent confident in a quick heavy again.
+        for (let n = 0; n < 90 && p.chain < 2; n++) duel.step(1 / 60, { jab: true });
+        assert.equal(enemy.intent, 'PARRY');
+        advance(duel, 45);
+        advance(duel, 36, { heavy: true });
+        assert.equal(ai.distrust, 2);
+        let predictedAgain = false;
+        for (let i = 0; i < 2400 && duel.winner === null; i++) {
+            const before = ai.distrust;
+            duel.step(1 / 60, p.chain === 2 ? { heavy: true } : { jab: true });
+            if (enemy.counterMove) {
+                assert.equal(before, 0);
+                predictedAgain = true;
+                break;
+            }
+        }
+        assert.ok(predictedAgain);
+    });
+});
+
+describe('Heavy sequence recovery', () => {
+    it('relearns an uninterrupted heavy string after being baited but excludes delayed hits', () => {
+        const { duel, enemy } = match({
+            training: false,
+            style: 'Slugger',
+            level: 1,
+            difficulty: 0.75,
+            rules: 2,
+            sequence: 'KKK',
+        });
+        const ai = duel.brains[1];
+        for (let i = 0; i < 450 && !enemy.counterMove; i++) duel.step(1 / 60, { heavy: true });
+        assert.equal(enemy.counterMove, 'Heavy');
+        for (let i = 0; i < 130 && (enemy.intent || enemy.parry); i++) duel.step(1 / 60);
+        assert.ok(enemy.openFor > 0);
+        let previous = 2;
+        for (let i = 0; i < 3000 && duel.winner === null; i++) {
+            duel.step(1 / 60, { heavy: true });
+            if (ai.distrust !== previous) {
+                assert.equal(ai.distrust, previous - 1);
+                assert.ok(duel.swings.at(-2) - duel.swings.at(-1) > 0.8, 'a full heavy completed');
+                previous = ai.distrust;
+                if (previous === 0) return;
+            }
+        }
+        assert.fail('Two on-tempo heavies should restore the prediction');
+    });
+});

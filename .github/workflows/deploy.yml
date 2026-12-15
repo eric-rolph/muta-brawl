@@ -59,7 +59,7 @@ jobs:
         run: |
           rm -rf dist
           mkdir -p dist
-          cp index.html main.css *.js dist/
+          cp index.html main.css theater.css *.js dist/
           cp -r assets dist/assets
 
       - name: Deploy to Cloudflare Pages

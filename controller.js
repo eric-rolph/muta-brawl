@@ -1,12 +1,25 @@
 // Standard gamepad layout. Held inputs share the same buffer as keyboard and touch.
 const Pad = (() => {
-    const keys = { left: '←', right: '→', jab: 'X', heavy: 'Y', guard: 'LB', dodge: 'A', special: 'B' };
+    const keys = {
+        left: '←',
+        right: '→',
+        jab: 'X',
+        heavy: 'Y',
+        guard: 'LB',
+        dodge: 'A',
+        special: 'B',
+        echo: 'RB',
+    };
     let previous = [],
         active = false,
         unavailable = false;
     function labels(on) {
         if (active === on) return;
         active = on;
+        // Programmatic focus after a pointer click need not match :focus-visible.
+        document.documentElement.classList.toggle('pad-active', active);
+        const hotkey = document.querySelector('[data-act="takeOver"] kbd');
+        if (hotkey) hotkey.textContent = active ? 'X' : 'T';
         document.querySelectorAll('[data-key]').forEach((el) => {
             const id = el.dataset.key;
             el.querySelector('kbd').textContent = active ? keys[id] : controls.find((k) => k[0] === id)[1];
@@ -44,6 +57,10 @@ const Pad = (() => {
                 return;
             }
             if (play.type === 'replay') {
+                if (down[2]) {
+                    document.querySelector('[data-act=takeOver]')?.click();
+                    return;
+                }
                 if (down[0]) document.querySelector('[data-act=speed]')?.click();
                 if (down[1]) exitReplay();
                 return;
@@ -60,7 +77,10 @@ const Pad = (() => {
                 [2, 'jab'],
                 [3, 'heavy'],
                 [4, 'guard'],
+                [5, 'echo'],
             ]) {
+                // Release the replay shortcut before using the same button as a jab.
+                if (play.waitForInput && held[button] && !down[button]) continue;
                 if (held[button]) pressed.set('pad' + id, id);
                 else pressed.delete('pad' + id);
                 if (down[button]) tapped.add(id);

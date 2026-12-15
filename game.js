@@ -28,6 +28,8 @@ const paths = {
     lab: 'M5 2c-1 12 15 8 14 20M19 2c1 12-15 8-14 20M5 4h14M7 8h10M7 16h10M5 20h14',
     wild: 'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15',
     pit: 'M2 6h20v4a2 2 0 0 0 0 4v4H2v-4a2 2 0 0 0 0-4zM15 6v2m0 3v2m0 3v2M6 10h5m-5 4h3',
+    lock: 'M6 10h12v11H6zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3',
+    echo: 'M13 5a8 8 0 1 0 0 14M17 4c6 3 6 13 0 16M14 8l-5 4 5 4M6 3l-2 2M6 21l-2-2',
     sound: 'M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14',
     mute: 'M3 9h4l5-4v14l-5-4H3zM16 9l6 6m-6 0l6-6',
     gear: 'M9 2h6l.5 2 2 1.2 2-.5 2.8 4.9L21 11v2l1.3 1.4-2.8 4.9-2-.5-2 1.2-.5 2H9l-.5-2-2-1.2-2 .5-2.8-4.9L3 13v-2L1.7 9.6l2.8-4.9 2 .5 2-1.2zM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
@@ -62,7 +64,7 @@ const partName = (p) => p.replace(/(Left|Right)/, '$1 ');
 const head = (c) => Duel.trait('Head', c.parts.Head.element);
 const reduced = () => data.reduce || matchMedia('(prefers-reduced-motion:reduce)').matches;
 let mode = 'circuit',
-    route = data.run?.route || 0,
+    route = data.run?.route ?? data.firstRoute,
     pair,
     play,
     last,
@@ -150,6 +152,8 @@ function select() {
         fighter = league.player;
     const { enemy, style, amount, elite } = league.rival(route);
     const link = Fusion.pick(fighter, data.fusion);
+    const clone = n === 6 && data.revenge && data.inheritance;
+    const rivalLabel = clone ? 'Apex · ' + Echo.signatures[clone.signature].name : style;
     pair = [fighter, enemy];
     function nameplate(c, i) {
         const enable = i ? n < 6 : !r && wallet.roster.length > 1;
@@ -172,9 +176,9 @@ function select() {
                   )
                 : '';
         return `<div class="plate side${i}">
-            <span class="badge">${tag}</span>
+            ${!i && data.revenge ? btn('chimera', 'Chimera +750', 'badge challenge-badge', 'title="Optional defense challenge"') : '<span class="badge">' + tag + '</span>'}
             <div class="names">${arrow('prev', -1)}${btn('inspect-' + i, esc(c.name), 'name ' + (c.name.length > 10 ? 'long' : ''), 'title="View traits"')}${arrow('next', 1)}</div>
-            ${btn(i ? 'inspect-1' : 'build', (i ? style : (r?.reserve ? 'Charged · ' : link ? link.name + ' · ' : '') + 'Build') + icon(i ? 'info' : 'lab'), 'detail')}
+            <div class="loadout">${btn(i ? 'inspect-1' : 'build', (i ? rivalLabel + (Echo.signatures[style] ? ' <span class="steal steal-tag">· Steal ' + Echo.signatures[style].name + '</span>' : '') : (r?.reserve ? 'Charged · ' : link ? link.name + ' · ' : '') + 'Build') + icon(i ? 'info' : 'lab'), 'detail')}${i ? '' : EchoUI.link()}</div>
         </div>`;
     }
     return `<div class="topline">
@@ -184,13 +188,153 @@ function select() {
     </div>
     <div class="versus" aria-hidden="true"><span>VS</span></div>
     <div class="poster">${nameplate(fighter, 0)}
-        <div class="start">${action('fight', 'FIGHT! <b>»</b>')}<small>Prize &nbsp;${coin(amount)}</small></div>
+        <div class="start">${action('fight', 'FIGHT! <b>»</b>')}${n === 6 ? '<small>Prize &nbsp;' + coin(amount) + '</small>' : btn('compare', 'Prize ' + coin(amount) + ' · Compare', 'compare', 'title="Compare rivals and prizes"')}</div>
         ${nameplate(enemy, 1)}</div>
     <div class="strap">
         <div class="lives">${icon('heart')}<span class="${r?.losses || data.revenge ? 'spent' : ''}">${icon('heart')}</span> <span>${r?.losses || data.revenge ? 'Last life' : '2 lives'}</span></div>
         ${r ? `<div class="bank"><span>At risk</span> ${coin(r.pot)} ${btn('bank', r.wins ? 'Cash out' : 'Leave run', 'outline')}</div>` : data.champion ? btn('nemesis', icon('circuit') + (data.revenge ? 'Nemesis · Double stakes' : 'Nemesis circuit'), 'gold link') : '<span class="goal">Win six bouts. Steal rival genes. Claim the crown.</span>'}
         ${btn('train', 'Practice ' + icon('more'), 'link')}
     </div>`;
+}
+function eliteSwitch() {
+    if (!data.revenge) return '';
+    const r = data.run;
+    const count = r?.elites || 0;
+    const progress =
+        r?.wins > count
+            ? 'Standard win · Star missed this run'
+            : '★ ' + count + '/5 elite wins for a Chimera star';
+    const note = data.bothElite
+        ? 'Same elite prize and difficulty on both paths.'
+        : 'Raise the left rival to elite for this run.';
+    return (
+        '<div class="elite-choice"><div><b class="gold">' +
+        progress +
+        '</b><small>' +
+        note +
+        '</small></div>' +
+        btn(
+            'bothElite',
+            'Both elite <b>' + (data.bothElite ? 'On' : 'Off') + '</b>',
+            'outline',
+            'aria-pressed="' + data.bothElite + '"'
+        ) +
+        '</div>'
+    );
+}
+function projectGraft(donor, slot) {
+    const c = Creature.fromData(league.player);
+    const old = c.parts[slot],
+        part = donor.parts[slot];
+    c.parts[slot] = part;
+    c.recalculateStats();
+    return { c, old, part, fusion: Fusion.pick(c, data.fusion) };
+}
+function graftForecast(offer, slots) {
+    if (!slots.length) return '<span class="route-genes">Perfect match · Charged special</span>';
+    const count = league.changedSlots().length;
+    const rows = slots.map((slot) => {
+        const element = offer.parts[slot].element;
+        const trait = Duel.trait(slot, element);
+        const next = league.changedSlots(offer, slot).length;
+        const progress = next < count ? 'Restore −1' : next === count ? 'Swap · ±0' : '+1 slot';
+        const from = Duel.trait(slot, league.player.parts[slot].element);
+        const { fusion } = projectGraft(offer, slot);
+        const detail =
+            'Replaces ' +
+            from.name +
+            '. ' +
+            trait.description +
+            (fusion ? ' · ' + fusion.name + ' · Lv ' + fusion.rank : ' · No fusion');
+        return (
+            '<span class="graft-line" title="' +
+            esc(detail) +
+            '"><span>' +
+            partName(slot) +
+            '</span><b class="' +
+            element +
+            '">' +
+            element +
+            '</b><span>' +
+            trait.name +
+            '</span>' +
+            (data.revenge
+                ? '<b class="' +
+                  (next < count ? 'Volcanic' : next > count ? 'Toxic' : '') +
+                  '">' +
+                  progress +
+                  '</b>'
+                : '') +
+            '</span><small class="graft-detail">' +
+            esc(detail) +
+            '</small>'
+        );
+    });
+    return (
+        '<span class="graft-list"><small>Grafts' +
+        (data.revenge ? ' · ' + count + ' changed' : '') +
+        '</small>' +
+        rows.join('') +
+        '</span>'
+    );
+}
+function compareRivals(expanded = false) {
+    if (league.level >= 6) return;
+    const cards = [0, 1].map((i) => {
+        const { enemy, amount, style, elite } = league.rival(i);
+        const element = enemy.parts.Head.element;
+        const finisher = Echo.signatures[style];
+        const trait = Duel.echoTrait(element);
+        const genes = league.preview(i);
+        const label = finisher
+            ? 'Steal ' +
+              finisher.name +
+              (style === 'Phantom' ? ' · Copy can be blocked' : ' · Cuts through guard')
+            : 'Borrow their last swings';
+        return btn(
+            'rival-' + i,
+            '<span class="route-top">' +
+                (elite ? 'Elite' : 'Standard') +
+                '<span>' +
+                coin(amount) +
+                '</span></span>' +
+                portrait(enemy, 116, false) +
+                '<strong>' +
+                esc(enemy.name) +
+                ' · ' +
+                style +
+                '</strong>' +
+                '<span>' +
+                Duel.scout(style) +
+                '</span>' +
+                '<span class="payout ' +
+                element +
+                '">' +
+                trait.name +
+                ' · ' +
+                label +
+                '</span>' +
+                graftForecast(enemy, genes) +
+                '<b class="rival-choice-label">' +
+                (i === route ? '✓ Selected' : 'Select rival') +
+                '</b>',
+            'rival-offer',
+            'aria-pressed="' + (i === route) + '"'
+        );
+    });
+    modal(
+        'Choose a rival',
+        '<p>' +
+            btn('graftDetails', 'Graft details', 'show-grafts', 'aria-expanded="' + expanded + '"') +
+            ' · Elites hit harder and reverse your last two punches after two fusion activations. Stop the opener with a parry, dodge or heavy.</p>' +
+            eliteSwitch() +
+            '<div class="offers' +
+            (expanded ? ' expanded' : '') +
+            '">' +
+            cards.join('') +
+            '</div>',
+        'wide'
+    );
 }
 function cycle(i, step) {
     if (i && league.level < 6) route = 1 - route;
@@ -199,6 +343,7 @@ function cycle(i, step) {
         data.active = a[(a.indexOf(league.entrant) + step + a.length) % a.length].id;
     }
     if (data.run) data.run.route = route;
+    else data.firstRoute = route;
     save();
     render();
 }
@@ -217,7 +362,8 @@ function inspect(i) {
         esc(c.name),
         `<div class="line">${portrait(c, 115, !i)}<div><div class="stats">${stat('HP', hp) + stat('Power', Math.round(power * 100) + '%') + stat('Speed', Math.round(speed * 100) + '%')}</div>
     <p>${i ? info.style + ' · ' + Duel.scout(info.style) : 'Generation ' + c.generation + ' · ' + c.wins + ' wins · ' + c.losses + ' losses'}</p></div></div>
-    ${i && data.revenge ? '<p>Champion memory · ' + memories[data.memory] + ' · ' + Duel.memoryHint(data.memory) + '</p>' : ''}
+    ${i && Echo.signatures[info.style] ? '<p class="steal">Link an Echo and win to steal ' + Echo.signatures[info.style].name + ' as the last attack in this rival’s sequence. ' + Echo.signatures[info.style].description + '</p>' : ''}
+    ${i && data.revenge ? '<p>Champion memory · ' + memories[data.memory] + ' · ' + Duel.memoryHint(data.memory) + '</p>' + learned() : ''}
     ${i ? '<p class="gold">' + (league.preview(route).length ? 'Take a gene · ' + league.preview(route).map(partName).join(' / ') : 'Matching genome · Bonus reward') + '</p>' : ''}
     ${traits(c)}<div class="actions">${i ? '' : btn('build', 'Build', 'outline')}${action('fight', 'Fight!')}</div>`,
         'wide'
@@ -230,19 +376,39 @@ const controls = [
     ['heavy', 'K', 'Heavy'],
     ['guard', 'L', 'Guard'],
     ['dodge', 'Space', 'Dodge'],
+    ['echo', 'U', 'Echo'],
     ['special', 'I', 'Special'],
 ];
+function goal() {
+    if (play?.type === 'train')
+        return 'Practice freely. No entry fee, lost lives or changes to your circuit build.';
+    if (play?.type === 'spar')
+        return 'Same rival, build and starting conditions as the recorded bout. Test a new plan with no rewards or losses.';
+    if (play?.type === 'wild')
+        return 'Win to recruit this fighter. Losing lets it escape. Your circuit lives and pot are safe.';
+    const risk = data.revenge
+        ? 'Nemesis gives you one life for double bout prizes.'
+        : data.run?.losses
+          ? 'One life left.'
+          : 'You have two lives.';
+    return (
+        risk +
+        ' Beat six rivals. Choose one graft from up to three options or take a bonus. Cash out between bouts to keep the hybrid and credits. Lose your last life and the pot and grafts are gone. Your original survives.'
+    );
+}
 function guide() {
+    const fighter = play?.duel.fighters[0].creature || league.player;
     return `<div class="instructions">
-        <p>Beat six rivals. Take one of three genes from each win. Cash out between bouts to save your hybrid and credits. Lose twice and the pot and grafts are gone. Your original survives.</p>
+        <p>${goal()}</p>
         <p><kbd>A</kbd><kbd>D</kbd> Move or let your fighter close in automatically.</p>
         <p><kbd>J</kbd> Hold for a jab combo. Switch to <kbd>K</kbd> after two jabs for a faster heavy that breaks guards.</p>
-        <p>See PARRY or DODGE above a rival? Stop after the second jab. Wait for the counter, then attack.</p>
+        <p>See RIVAL PARRY or RIVAL DODGE? Stop after the second jab. Wait for the counter, then attack.</p>
         <p><kbd>L</kbd> Hold to block jabs. Tap just before impact to parry and charge your next hit.</p>
         <p><kbd>Space</kbd> Dodge a heavy. Hold toward your rival to slip behind them.</p>
-        <p>A marked floor means danger. Move clear or dodge at impact, then hit back.</p>
-        <p><kbd>I</kbd> At full meter, unleash <b>${head(league.player).name}</b>. ${head(league.player).description}</p>
-        <p>Gamepad · Stick to move, X jab, Y heavy, LB guard, A dodge, B special. Start fights or pauses with Menu.</p>
+        <p>A marked floor means danger. Move clear or dodge at impact, then hit back. Aftershock hits twice. Stay in the green gap through both pulses.</p>
+        ${!play || play.duel.echo ? '<p><kbd>U</kbd> Echo costs 40 meter. Once per bout, a double repeats your last three jabs and heavies, or a borrowed rival’s sequence. Call it after a parry or stagger. Hit its mark within 1.4 seconds to trigger your donor’s reaction. Match their head to your left arm for a stronger jab reaction or right for heavy.</p>' : ''}
+        <p><kbd>I</kbd> At full meter, unleash <b>${head(fighter).name}</b>. ${head(fighter).description}</p>
+        <p>Gamepad · Stick to move, X jab, Y heavy, LB guard, A dodge, RB Echo, B special. Start fights or pauses with Menu.</p>
         <p><kbd>Esc</kbd> Pause. At the bell, highest health percentage wins.</p>
     </div>`;
 }
@@ -270,18 +436,25 @@ function options() {
     <div class="actions">${btn('reset', 'Reset save', 'danger')}${action('close', 'Done')}</div>`
     );
 }
+function unratedTitles() {
+    const n = data.crowns - data.titles.flat().reduce((a, b) => a + b, 0);
+    return n > 0 ? '<small>Earlier titles without a saved difficulty · ' + n + '</small>' : '';
+}
 function record() {
     modal(
         'Circuit record',
         `<div class="stats">${stat('Wins', data.wins) + stat('Losses', data.losses) + stat('Crowns', data.crowns) + stat('Best bout', data.best + '/6') + stat('Combo', data.bestCombo)}</div>
+    ${data.crowns ? `<h3>Titles by difficulty</h3><div class="title-counts">${data.titles.map(([standard, defense], i) => '<span>' + ['Rookie', 'Arcade', 'Brutal'][i] + '</span><b>' + standard + ' Circuit</b><b>' + defense + ' Nemesis</b>').join('')}</div>${unratedTitles()}` : ''}
+    ${data.crowns ? btn('collection', '<span>Chimera medals · ' + data.medals.map((n, i) => ['Rookie', 'Arcade', 'Brutal'][i] + ' ' + n).join(' / ') + '<br>' + marksSummary() + '</span>' + icon('next'), 'medal-list') : ''}
+    ${championHistory()}${nextTell()}<p>${data.relays} full Echo ${data.relays === 1 ? 'relay' : 'relays'}  · Win with all four donor reactions in one run.</p>
     <p>${coin(wallet.money)} in your wallet. Spend credits on custom splices or Pit wagers.</p>
     <div class="actions">${btn('mastery', icon('lab') + 'Fusion marks · ' + data.mastery.filter(Boolean).length + '/6', 'outline')}${data.champion ? btn('nemesis', 'Nemesis', 'outline') : ''}</div>
-    <div class="line"><h3>Last fights</h3>${FightTape.valid(data.replay) ? btn('replay', icon('refresh') + ' Watch last bout', 'outline end') : ''}</div>${
+    <h3>Last fights</h3>${FightTape.valid(data.replay) ? '<div class="actions rematch">' + btn('replay', icon('refresh') + ' Watch last bout', 'outline') + btn('spar-record', 'Practice last bout', 'outline') + '</div>' : ''}${
         data.history
             .slice(0, 10)
             .map(
                 (b) =>
-                    `<p class="line"><b class="${b.won ? 'Toxic' : 'Volcanic'}">${b.won ? 'W' : 'L'}</b> ${esc(b.name)} vs ${esc(b.rival)}${b.nemesis ? ' (Nemesis)' : ''} <span class="end">${b.time}s</span></p>`
+                    `<p class="line"><b class="${b.won ? 'Toxic' : 'Volcanic'}">${b.won ? 'W' : 'L'}</b> <span>${esc(b.name)} vs ${esc(b.rival)}${b.nemesis ? ' (clone)' : ''}</span> <span class="end">${b.tier ? esc(b.tier) + ' · ' : ''}${b.time}s</span></p>`
             )
             .join('') || '<p>No bouts yet. Beat the first rival to start a streak.</p>'
     }`
@@ -299,18 +472,54 @@ const keyMap = {
     KeyK: 'heavy',
     KeyL: 'guard',
     KeyI: 'special',
+    KeyU: 'echo',
     Space: 'dodge',
 };
 function combatOptions() {
+    const { elite, style } = league.rival(route);
     return {
         reserve: !!data.run?.reserve,
         memory: data.revenge ? data.memory : null,
+        sequence: data.revenge ? data.sequence : null,
+        inheritance: data.revenge && league.level === 6 ? data.inheritance : null,
         fusion: data.fusion,
         catalyst: data.run?.catalyst || 0,
         level: league.level,
-        style: league.rival(route).style,
-        difficulty: data.difficulty * (route ? 1.14 : 1),
+        elite,
+        style,
+        difficulty: data.difficulty * (elite ? 1.14 : 1),
     };
+}
+function rewindLabel(source, from) {
+    const target = FightTape.rewindPoint(source, from);
+    return target ? 'Rewind to ' + (target / 60).toFixed(1) + 's' : 'From start';
+}
+// Practice branches own their input history. Every retry starts from the
+// original recording, even if the last attempt outlasted the recorded KO.
+function rewindBout(source, tick, rematch = false) {
+    const prefix = FightTape.branch(source, tick);
+    if (!prefix) return;
+    const spec = FightTape.spar(prefix);
+    start(
+        'spar',
+        {
+            ...spec,
+            pair: prefix.pair.map((c) => Creature.fromData(c)),
+            rematch,
+            branch: { source, tick },
+        },
+        prefix
+    );
+}
+function takeOver(earlier = false) {
+    if (play?.type !== 'replay') return;
+    const { tape, tick } = play.tape;
+    window.Score?.stop();
+    play = null;
+    paused = false;
+    const target =
+        earlier || tick >= tape.frames ? FightTape.rewindPoint(tape, Math.min(tick, tape.frames)) : tick;
+    rewindBout(tape, target);
 }
 function start(type = 'circuit', spec = {}, saved = null) {
     if (play) return;
@@ -319,7 +528,19 @@ function start(type = 'circuit', spec = {}, saved = null) {
     close();
     document.activeElement?.blur();
     const [a, b] = spec.pair || pair;
-    const opt = spec.options || combatOptions();
+    const opt = { ...(spec.options || combatOptions()) };
+    if (
+        !saved &&
+        type !== 'pit' &&
+        type !== 'spar' &&
+        (!spec.lesson || ['echo', 'free'].includes(spec.lesson))
+    ) {
+        const donor = league.donor;
+        opt.echo = donor.parts.Head.element;
+        opt.donor = donor.toJSON();
+        opt.borrowed = league.recording(donor);
+    }
+    opt.rules ??= saved || type === 'spar' || type === 'pit' ? 1 : Duel.currentRules;
     const tape = new FightTape(type, [a, b], opt, spec.venue || league.level, spec, saved);
     const duel = new Duel(a, b, {
         ...opt,
@@ -327,6 +548,7 @@ function start(type = 'circuit', spec = {}, saved = null) {
         training: type === 'train',
         onEvent: impact,
     });
+    if (duel.echo) duel.echo.donor = Creature.fromData(opt.donor);
     if (type === 'circuit' || type === 'pit') {
         data.live = tape.tape;
         league.save();
@@ -346,7 +568,6 @@ function start(type = 'circuit', spec = {}, saved = null) {
         stylePoints: { pressure: 0, power: 0, defense: 0, elusive: 0, special: 0 },
         taken: {},
         boosted: false,
-        tip: 0,
     };
     Ring.clear();
     pressed.clear();
@@ -359,20 +580,29 @@ function start(type = 'circuit', spec = {}, saved = null) {
             (f, i) => `<div class="health side${i}">
         <div class="line"><b>${esc(f.creature.name)}</b><span id="hp${i}"></span></div>
         <div class="track"><div id="loss${i}"></div><div id="health${i}"></div></div>
-        <div class="meter"><div id="meter${i}"></div></div>
+        <div class="meter${!i && duel.echo ? ' threshold' : ''}"><div id="meter${i}"></div></div>
         <div class="sub"><span>${head(f.creature).name}</span> <b id="status${i}"></b></div>
+        ${!i && duel.echo ? EchoUI.panel(duel.echo) : ''}
         <div class="combo" id="combo${i}"></div></div>`
         )
         .join('')}
         <div class="clock"><b id="time">60</b>${btn('pause', icon('pause'), 'square', 'title="Pause (Esc)" aria-label="Pause"')}</div>
     </div>
-    <div id="banner">Ready?</div><div id="hint"></div>
+    <div id="banner">Ready?</div><div id="hint"></div>${type === 'spar' ? '<div class="sparring">Practice</div>' : ''}
     <div class="controls">${
         type === 'replay'
-            ? btn('speed', 'Replay · 1×', 'outline') + btn('homeReplay', 'Exit replay', 'outline')
+            ? btn('speed', 'Replay · 1×', 'outline') +
+              btn(
+                  'takeOver',
+                  'Take over <kbd>' + (Pad.active ? 'X' : 'T') + '</kbd>',
+                  'outline takeover',
+                  'title="Practice freely from this moment"'
+              ) +
+              btn('homeReplay', 'Exit replay', 'outline')
             : type === 'pit'
               ? action('boost', 'Adrenaline <kbd>Space</kbd>')
               : controls
+                    .filter(([id]) => id !== 'echo' || duel.echo)
                     .map(
                         ([id, key, label]) =>
                             `<button type="button" data-key="${id}" aria-label="${label}"><kbd>${Pad.key(id, key)}</kbd><span>${label}</span></button>`
@@ -388,9 +618,31 @@ function start(type = 'circuit', spec = {}, saved = null) {
         if (play.boosted && type === 'pit') $('[data-act=boost]').disabled = true;
         play.recovering = false;
         play.intro = -1;
+        if (spec.branch) {
+            play.waitForInput = true;
+            play.fromHp = duel.fighters.map((f) => f.hp);
+            // Measure the portion the player actually controls.
+            play.combo = play.parries = play.evades = play.hits = 0;
+            play.taken = {};
+            const state = duel.fighters[0].state;
+            const message =
+                state === 'hurt'
+                    ? 'Recovering from hit'
+                    : ['windup', 'strike', 'special'].includes(state) && duel.echo?.ready
+                      ? 'Mid-attack · Echo ready'
+                      : 'Your turn';
+            view.insertAdjacentHTML(
+                'beforeend',
+                '<div class="takeover-prompt">' +
+                    (tape.tick / 60).toFixed(1) +
+                    's · ' +
+                    message +
+                    ' · Press any fight control</div>'
+            );
+        }
         hud();
         Ring.battle(play.venue, duel, reduced(), 0, 0);
-        if (duel.winner === null) pause();
+        if (duel.winner === null && !spec.branch) pause();
         return;
     }
     hud();
@@ -406,7 +658,7 @@ function impact(e) {
     // Weight harder, rarer moves so every fighting style can be remembered.
     const points = play.stylePoints;
     if (e.type === 'evade' && e.source === 1) points.elusive += 7;
-    if (e.type === 'hazardMiss') points.elusive += 5;
+    if (e.type === 'hazardMiss') points[e.blocked ? 'defense' : 'elusive'] += 5;
     if (e.source === 0) {
         if (e.type === 'parry') points.defense += 6;
         if (['hit', 'break'].includes(e.type) && !e.armored) {
@@ -422,7 +674,18 @@ function impact(e) {
         if (e.damage) play.taken[e.move] = (play.taken[e.move] || 0) + e.damage;
     }
     if (play.recovering) return;
-    if (e.type === 'warning') {
+    if (e.type === 'reversal') {
+        for (const i of [0, 1])
+            audio.playTone({
+                freq: i ? 330 : 880,
+                endFreq: i ? 180 : 520,
+                gain: 0.8,
+                type: 'triangle',
+                duration: 0.21,
+                delay: i * 0.12,
+            });
+    } else if (e.type.startsWith('echo')) window.Score?.echo(audio, e);
+    else if (e.type === 'warning') {
         for (const delay of [0, 0.15, 0.3])
             audio.playTone({
                 freq: 440 + delay * 1100,
@@ -432,6 +695,9 @@ function impact(e) {
                 duration: 0.18,
                 delay,
             });
+    } else if (e.type === 'hazardPulse') {
+        audio.playTone({ freq: 180, endFreq: 42, gain: 0.8, duration: 0.32 });
+        audio.playTone({ freq: 640, endFreq: 420, gain: 0.5, duration: 0.15, delay: 0.23 });
     } else if (e.type === 'hazardHit' || e.type === 'hazardMiss') {
         audio.playNoiseBurst({ gain: 0.75, highpass: 280, duration: 0.34 });
         audio.playTone({ freq: 162, endFreq: 28, gain: 1.1, duration: 0.38 });
@@ -468,7 +734,7 @@ function hud() {
     textAt('time', Math.ceil(duel.remaining));
     for (const f of duel.fighters) {
         const i = f.index;
-        textAt('hp' + i, f.hp + ' / ' + f.maxHp);
+        textAt('hp' + i, f.hp + ' / ' + f.maxHp + (f.shield ? ' +' + f.shield + ' shield' : ''));
         const fraction = f.hp / f.maxHp;
         for (const element of ['loss', 'health'])
             $('#' + element + i).style.transform = 'scaleX(' + fraction + ')';
@@ -504,6 +770,7 @@ function hud() {
         tip = play.boosted
             ? 'Adrenaline used'
             : 'Give ' + duel.fighters[play.spec.side].creature.name + ' 60 meter once this bout.';
+    else if (type === 'spar') tip = 'No stakes · ' + Duel.scout(duel.style);
     else if (type === 'train')
         tip =
             'Watch the heavy. Tap Guard as the red bar fills.   •   Parries ' +
@@ -515,17 +782,77 @@ function hud() {
         else if (play.hits === 0) tip = 'Hold Jab to punch. Tap Dodge when a heavy is about to land.';
         else if (duel.remaining > 47) tip = 'Two jabs, then a heavy. Tap Guard just before impact to parry.';
     }
-    if (duel.winner === null && intro > 0.1 && type === 'circuit') tip = Duel.scout(duel.style);
-    if (type === 'circuit' && intro < 0 && rival.intent && data.guide) play.tip = 1.3;
-    if (type === 'circuit' && play.tip > 0) tip = 'Stop after two jabs. Let the rival commit, then punish!';
-    else if (type === 'circuit' && !tip && you.link) tip = you.link.name + ' · ' + you.link.desc;
+    if (duel.winner === null && intro > 0.1 && type === 'circuit')
+        tip =
+            duel.elite && you.link
+                ? 'Elite · Your second fusion triggers a reversal!'
+                : Duel.scout(duel.style);
+    if (duel.inheritance && duel.winner === null && duel.remaining > 57 && type !== 'replay') {
+        const copy = duel.inheritance;
+        tip =
+            copy.donor +
+            '’s ' +
+            Echo.signatures[copy.signature].name +
+            ' replaces the second quake · ' +
+            (copy.signature === 'Phantom' ? 'Guard or run clear' : 'Run clear of the acid');
+    }
+    if (
+        type === 'circuit' &&
+        intro <= 0 &&
+        !tip &&
+        Echo.signatures[duel.style] &&
+        duel.echo &&
+        !duel.echo.spent
+    )
+        tip = 'Link an Echo and win to steal ' + Echo.signatures[duel.style].name + '!';
+    if (type === 'circuit' && !tip && you.link) tip = you.link.name + ' · ' + you.link.desc;
+    if (duel.echo) EchoUI.update(duel);
+    // Use the live counter and mark states. A fixed-duration coaching message
+    // can linger into the very punish window it asks the player to wait for.
+    if (type !== 'replay' && intro < 0) {
+        if (duel.echo?.mark) tip = EchoUI.hint(duel, false);
+        else if (rival.openFor > 0 && !rival.parry && !rival.buff)
+            tip = duel.brains[1]?.testing
+                ? 'Open! Hit back now. You fooled your Nemesis.'
+                : 'Open! Hit back now.';
+        else if (rival.counterMove)
+            tip =
+                (duel.legacy ? 'Nemesis' : duel.style) +
+                ' expects ' +
+                rival.counterMove +
+                ' · Wait for OPEN!';
+        else if (data.guide && rival.reading) tip = 'Flurry read your heavy. Mix in a jab next time.';
+        else if (data.guide && (rival.intent || (rival.openFor && rival.parry)))
+            tip = 'Stop after two jabs. Let the rival commit, then punish!';
+        else if (duel.echo)
+            tip = EchoUI.hint(duel, type === 'circuit' && data.guide && league.level === 1) || tip;
+    }
+    const reversal = duel.reversal;
+    if (
+        reversal?.moves.length === 2 &&
+        !rival.intent &&
+        !rival.reading &&
+        !rival.buff &&
+        !rival.openFor &&
+        duel.winner === null
+    ) {
+        const swings = reversal.moves.map((k) => (k === 'jab' ? 'Jab' : 'Heavy')).join(' → ');
+        tip =
+            'Reversal · ' +
+            swings +
+            ' · ' +
+            (reversal.cursor === 2 ? 'Dodge or parry the last hit!' : 'Dodge or parry to stop both!');
+    }
+    if (duel.remaining > duel.breakUntil && !rival.intent && !rival.reading && !duel.echo?.mark)
+        tip = 'Reversal broken!' + (rival.state === 'hurt' ? ' Hit back now.' : '');
     if (duel.hazard) tip = duel.hazard.hint;
     if (play.drill) tip = play.drill.hint();
     if (Pad.active)
         tip = tip
             .replace(
-                /\((J|K|I|L|Space|A|D)\)/g,
-                (_, k) => '(' + { J: 'X', K: 'Y', L: 'LB', I: 'B', A: '←', D: '→', Space: 'A' }[k] + ')'
+                /\((J|K|I|L|U|Space|A|D)\)/g,
+                (_, k) =>
+                    '(' + { J: 'X', K: 'Y', U: 'RB', L: 'LB', I: 'B', A: '←', D: '→', Space: 'A' }[k] + ')'
             )
             .replace('Press I', 'Press B')
             .replace('Tap L', 'Tap LB');
@@ -533,8 +860,19 @@ function hud() {
     if (type !== 'pit') {
         for (const el of document.querySelectorAll('[data-key]')) {
             const k = el.dataset.key;
-            el.classList.toggle('ready', k === 'special' && you.meter === 100);
-            el.classList.toggle('spent', k === 'dodge' && you.dodgeCooldown > 0);
+            el.classList.toggle(
+                'ready',
+                (k === 'special' && you.meter === 100) ||
+                    (k === 'echo' && duel.echo?.ready && EchoUI.opportunity(duel) !== 'wait')
+            );
+            el.classList.toggle(
+                'opening',
+                k === 'echo' && duel.echo?.ready && EchoUI.opportunity(duel) === 'open'
+            );
+            el.classList.toggle(
+                'spent',
+                (k === 'dodge' && you.dodgeCooldown > 0) || (k === 'echo' && duel.echo?.spent)
+            );
             el.classList.toggle('held', [...pressed.values()].includes(k));
         }
     }
@@ -545,11 +883,20 @@ function frame(time) {
     const dt = Math.min(0.09, Math.max(0, (time - last) / 1000 || 0));
     last = time;
     if (play && !paused) {
+        if (play.waitForInput) {
+            if (!pressed.size && !tapped.size) {
+                Ring.battle(play.venue, play.duel, reduced(), 0, 0);
+                requestAnimationFrame(frame);
+                return;
+            }
+            play.waitForInput = false;
+            $('.takeover-prompt')?.remove();
+            music();
+        }
         const game = play,
             duel = play.duel;
         const before = play.intro;
         play.intro -= dt;
-        play.tip -= dt;
         if (before > 0.48 && play.intro <= 0.48)
             audio.playTone({ freq: 670, endFreq: 580, duration: 0.3, type: 'triangle' });
         if (duel.winner !== null) play.after += dt;
@@ -581,21 +928,40 @@ function frame(time) {
 }
 function pause() {
     if (!play || paused || play.duel.winner !== null) return;
-    if (play.type === 'replay') {
-        exitReplay();
-        return;
-    }
     if (data.live) league.save();
     paused = true;
     pressed.clear();
     tapped.clear();
     window.Score?.stop();
+    if (play.type === 'replay') {
+        const { tick } = play.tape;
+        modal(
+            'Replay paused',
+            '<p>At ' +
+                (tick / 60).toFixed(1) +
+                's · Take control for free practice. Your recording and result will stay intact.</p>' +
+                '<div class="actions">' +
+                btn('homeReplay', 'Exit replay', 'outline') +
+                (tick ? btn('takeOver-earlier', rewindLabel(play.tape.tape, tick), 'outline') : '') +
+                btn('takeOver', 'Take over here', 'outline takeover') +
+                action('resume', 'Resume') +
+                '</div>',
+            'wide',
+            true
+        );
+        dialog.querySelector('[data-act=resume]').focus();
+        return;
+    }
     const cost =
         play.type === 'circuit'
-            ? 'Leaving costs one life.'
-            : play.type === 'pit'
-              ? 'Leaving forfeits your stake.'
-              : '';
+            ? data.run?.losses
+                ? 'Leaving ends this run.'
+                : 'Leaving costs one life.'
+            : play.type === 'spar'
+              ? 'Leaving ends this practice bout.'
+              : play.type === 'pit'
+                ? 'Leaving forfeits your stake.'
+                : '';
     modal(
         'Paused',
         `<p>${cost}</p><div class="actions">${btn('quit', 'Leave bout', 'outline')}${btn('muteFight', audio.muted ? 'Sound off' : 'Sound on', 'outline')}${action('resume', 'Resume')}</div>${play.type === 'pit' ? '' : guide()}`,
@@ -614,6 +980,11 @@ document.addEventListener('visibilitychange', () => {
     if (document.hidden) pause();
 });
 document.addEventListener('keydown', (e) => {
+    if (play?.type === 'replay' && e.code === 'KeyT' && !e.repeat) {
+        e.preventDefault();
+        takeOver();
+        return;
+    }
     if (dialog.open) return;
     if (play) {
         if (e.key === 'Escape' || e.code === 'KeyP') {
@@ -719,12 +1090,68 @@ function post() {
         special: 'Watch their meter. Save a dodge for their special.',
         burn: 'Sidestep the attack that ignites you.',
         poison: 'Dodge the venom strike to avoid poison.',
+        'Ghost Step':
+            duel.inheritance?.signature === 'Phantom'
+                ? 'The clone uses a copy. Guard to block it or run clear for a longer opening.'
+                : 'Run beyond the stripe or dodge late. The original slash pierces guard.',
+        Aftershock: 'Move into the green gap and stay for both pulses. One dodge won’t cover both.',
     };
     const feedback = hurt
         ? `<p>${hurt[0].toUpperCase()} accounted for ${hurt[1]} damage. ${lesson[hurt[0]] || 'Get outside the marked floor or dodge at impact.'}</p>`
         : '';
-    const stats = summary(time, combo, parries);
-    if (type === 'train')
+    const stats =
+        summary(time, combo, parries) +
+        (duel.echo?.recap ? '<small class="echo-recap">' + esc(duel.echo.recap) + '</small>' : '');
+    if (type === 'spar' && p.spec.branch) {
+        const { source, tick } = p.spec.branch;
+        const [you, foe] = p.fromHp;
+        const retry = (offset, label, cls) =>
+            '<button class="' + cls + '" data-offset="' + offset + '">' + label + '</button>';
+        modal(
+            won ? 'Practice win' : 'Practice loss',
+            report +
+                '<p class="spar-note">Took over at ' +
+                (tick / 60).toFixed(1) +
+                's · Started with ' +
+                you +
+                ' HP vs ' +
+                foe +
+                ' HP.</p>' +
+                feedback +
+                '<p>Practice only. Your original result, lives and credits are unchanged.</p>' +
+                '<div class="actions rematch">' +
+                btn('home', 'Back', 'outline') +
+                (p.spec.rematch ? btn('fight', 'Circuit rematch', 'outline') : '') +
+                (tick ? retry(300, rewindLabel(source, tick), 'outline') : '') +
+                retry(0, 'Retry moment', 'outline takeover') +
+                '</div>',
+            'wide branch-result',
+            true
+        );
+        for (const button of dialog.querySelectorAll('[data-offset]')) {
+            button.onclick = () => {
+                audio.unlock();
+                const target = Number(button.dataset.offset) ? FightTape.rewindPoint(source, tick) : tick;
+                rewindBout(source, target, p.spec.rematch);
+            };
+        }
+        dialog.querySelector('[data-offset="0"]').focus();
+    } else if (type === 'spar') {
+        modal(
+            won ? 'Practice win' : 'Practice loss',
+            report +
+                stats +
+                feedback +
+                '<p>Practice only. Your lives, rewards and record are unchanged.</p>' +
+                '<div class="actions">' +
+                btn('home', 'Back', 'outline') +
+                (p.spec.rematch ? btn('fight', 'Circuit rematch', 'outline') : '') +
+                action(p.spec.rematch ? 'spar-run' : 'spar-record', 'Spar again') +
+                '</div>',
+            '',
+            true
+        );
+    } else if (type === 'train')
         modal(
             'Practice report',
             report +
@@ -761,11 +1188,29 @@ function post() {
             report +
                 stats +
                 feedback +
-                `<p>${p.result.busted ? 'Lost ' + coin(p.result.lost) + ' and your grafts. Your original is safe.' : 'Keep your grafts. Retry, switch rivals or cash out.'}</p>
-        <div class="actions">${btn('home', p.result.busted ? 'New run' : 'Back to circuit', 'outline')}${action(p.result.busted ? 'train' : 'fight', p.result.busted ? 'Practice' : 'Rematch')}</div>`,
-            '',
+                `<p>${lossAdvice(p.result)}</p>
+        ${duel.reason !== 'forfeit' ? `<p class="spar-note">Practice for free. Start from the bell or rewind to a moment when you can still act.</p>` : ''}
+        <div class="actions rematch">${btn('home', p.result.busted ? 'New run' : 'Back to circuit', 'outline')}${duel.reason !== 'forfeit' ? (p.result.busted ? action('spar-record', 'Spar again') : btn('spar-run', 'Free spar', 'outline')) : ''}${duel.reason !== 'forfeit' ? btn(p.result.busted ? 'rewind-record' : 'rewind-run', rewindLabel(data.replay), 'outline takeover') : ''}${p.result.busted ? btn('train', 'Drills', 'outline') : action('fight', 'Rematch')}</div>`,
+            'loss-result',
             true
         );
+}
+function lossAdvice(result) {
+    if (result.busted)
+        return (
+            (result.lost
+                ? 'Lost ' + coin(result.lost) + (result.grafts ? ' and your grafts' : '') + '. '
+                : 'No pot lost. ') + 'Your original fighter is safe.'
+        );
+    const r = data.run;
+    if (!r.wins) return 'Retry, switch rivals or leave the run to choose another fighter.';
+    return (
+        'Your pot of ' +
+        coin(r.pot) +
+        (r.grafts ? ' and grafts are' : ' is') +
+        ' still at risk. ' +
+        (r.wins === 5 ? 'Rematch the boss or cash out.' : 'Retry, switch rivals or cash out.')
+    );
 }
 const summary = (time, combo, parries) =>
     '<div class="stats">' +
@@ -777,6 +1222,10 @@ function draft() {
     const r = data.run,
         d = r.draft;
     const next = league.level + 1;
+    const final = r.wins === 5;
+    const keepMedal = final && league.challenge()?.earned;
+    const award = r.elites === 5 ? '★ star' : 'medal';
+    const medalSlot = final && d.options.find((k) => league.challenge(k)?.earned);
     const rivals = next > 6 ? [] : [league.rival(0, next)];
     if (next < 6) rivals.push(league.rival(1, next));
     if (!d.options.length) {
@@ -784,10 +1233,11 @@ function draft() {
         modal(
             'Perfect match',
             `<div class="center">${portrait(r.fighter, 180, true, 'victory')}
-            <p>You beat ${esc(d.enemy.name)} in ${d.time}s. All seven genes match.</p>
+            ${EchoUI.reward(d, r)}
+            ${nextTell(true)}${chimeraStatus()}<p>You beat ${esc(d.enemy.name)} in ${d.time}s. All seven genes match.</p>
             <p class="gold">+${coin(d.amount)} · Pot ${coin(r.pot)}</p>
             <p>${last ? 'Take your final prize and 50 bonus credits.' : 'Start the next bout with a full special meter or add 50 credits to your pot.'}</p>
-            <div class="actions">${last ? action('graft-skip', 'Claim crown + 50') : btn('graft-skip', 'Take +' + coin(50), 'outline') + action('graft-reserve', 'Charge special')}</div></div>`,
+            <div class="actions">${last ? action('graft-skip', keepMedal ? 'Keep ' + award + ' +750 · Claim crown +50' : 'Claim crown + 50') : btn('graft-skip', 'Take +' + coin(50), 'outline') + action('graft-reserve', 'Charge special')}</div></div>`,
             '',
             true
         );
@@ -795,23 +1245,40 @@ function draft() {
     }
     modal(
         'Take a gene',
-        `<div class="line outcome">Beat ${esc(d.enemy.name)} in ${d.time}s · ${d.combo} hit combo · ${d.parries} ${d.parries === 1 ? 'parry' : 'parries'} · ${d.activations} ${d.activations === 1 ? 'fusion' : 'fusions'} <b class="end gold">+${coin(d.amount)}</b></div>
-    ${rivals.length ? '<small class="forecast">Up next &nbsp; ' + rivals.map(({ enemy, style, elite }) => (elite ? 'Elite ' : '') + esc(enemy.name) + ' · ' + style).join(' &nbsp; / &nbsp; ') + '</small>' : ''}
-    <div class="draft">${d.options
+        `<div class="line outcome">Beat ${esc(d.enemy.name)} in ${d.time}s · ${d.combo} hit combo · ${d.parries} ${d.parries === 1 ? 'parry' : 'parries'}${d.activations ? ' · ' + d.activations + (d.activations === 1 ? ' fusion' : ' fusions') : ''} <b class="end gold">+${coin(d.amount)}</b></div>
+    ${EchoUI.reward(d, r)}
+    ${rivals.length ? '<div class="next-match"><small class="forecast">Up next &nbsp; ' + rivals.map(({ enemy, style, elite, amount }) => (elite ? 'Elite ' : '') + esc(enemy.name) + ' · ' + (Echo.signatures[style] ? 'Steal ' + Echo.signatures[style].name : style) + ' ' + coin(amount)).join(' &nbsp; / &nbsp; ') + '</small>' + nextTell(true) + '</div>' : cloneForecast()}
+    ${chimeraStatus()}<div class="draft">${d.options
         .map((k) => {
-            const c = Creature.fromData(r.fighter),
-                old = c.parts[k],
-                part = d.enemy.parts[k];
-            c.parts[k] = part;
-            c.recalculateStats();
-            const fusion = Fusion.pick(c, data.fusion);
+            const { c, old, part, fusion } = projectGraft(d.enemy, k);
             const t = Duel.trait(k, part.element),
                 former = Duel.trait(k, old.element);
+            const trait = Duel.echoTrait(part.element);
+            const move = k === 'LeftArm' ? 'Jab' : k === 'RightArm' ? 'Heavy' : '';
+            const pairBonus =
+                league.donor.parts.Head.element === part.element
+                    ? 'Active Echo'
+                    : (league.donors.some((d) => d.parts.Head.element === part.element)
+                          ? 'Equip '
+                          : 'Needs ') +
+                      part.element +
+                      ' donor';
+            const returning = league.entrant.parts[k].element === part.element;
+            const plan = league.challenge(k);
+            let projection = '';
+            if (plan) {
+                const n = plan.slots.length;
+                if (final && plan.earned) projection = r.elites === 5 ? ' · ★ Star +750' : ' · Medal +750';
+                else if (keepMedal) projection = ' · <b class="lost-medal">Lose ' + award + '</b>';
+                else projection = ' · ' + (n >= 3 ? n + ' slots ✓' : n + '/3');
+            }
             return btn(
                 'graft-' + k,
-                `<span class="${part.element}">${part.element} · ${partName(k)}</span>
-        ${portrait(c, 138)}<strong>${t.name}</strong><span>${t.description}</span>
-        <small>Replaces ${former.name}</small><small>${deltas(r.fighter, c)}</small>
+                `<span class="${part.element}">${part.element} · ${partName(k)}${projection}</span>
+        ${portrait(c, 138)}<strong>${t.name}</strong><span>${t.description}</span>${returning ? '<small class="restored">Restores ' + esc(league.entrant.name) + '’s trait</small>' : ''}
+        <small class="lost-trait"><b>Lose ${former.name}</b> · ${former.description}</small>
+        <small class="stat-delta">${deltas(r.fighter, c)}</small>
+        ${move ? '<small class="arm-bonus ' + part.element + '">' + pairBonus + '<br>' + move + ' · ' + trait.name + ' ' + trait.amount + ' → ' + trait.boosted + '</small>' : ''}
         ${fusion ? `<small class="gold">${fusion.name} · Lv ${fusion.rank}<br>${fusion.desc}</small>` : ''}`,
                 'gene'
             );
@@ -819,10 +1286,15 @@ function draft() {
         .join(
             ''
         )}</div><div class="actions"><span>${r.wins === 5 ? 'Final graft · Auto cash out' : 'Pot ' + coin(r.pot)}</span>
-    ${btn('graft-skip', 'Skip for +' + coin(50), 'outline')}</div>`,
+    ${btn('graft-skip', (keepMedal ? 'Keep ' + award + ' +750 · ' : '') + 'Skip for +' + coin(50), keepMedal ? 'outline keep-medal' : 'outline')}</div>`,
         'wide',
         true
     );
+    // Don't let a stray Enter or A throw away an earned bonus on the last draft.
+    if (keepMedal || medalSlot) {
+        const pick = keepMedal ? 'skip' : medalSlot;
+        dialog.querySelector('[data-act="graft-' + pick + '"]').focus({ preventScroll: true });
+    }
 }
 function banked(result) {
     route = 0;
@@ -831,6 +1303,7 @@ function banked(result) {
     modal(
         'Cashed out',
         `<div class="center">${portrait(result.fighter, 210, true, 'victory')}<h3>${esc(result.fighter.name)}</h3>
+        ${EchoUI.relaySummary(result)}
         <p>${result.changed ? 'A new hybrid joined your roster. ' : ''}Banked ${coin(result.amount)}.</p>
 
         <div class="actions">${btn('go-lab', 'Gene Lab', 'outline')}${action('close', 'New run')}</div></div>`
@@ -857,6 +1330,29 @@ document.addEventListener('click', (e) => {
         case 'close':
             close();
             break;
+        case 'graftDetails': {
+            const active = dialog.querySelector('.offers').classList.toggle('expanded');
+            b.setAttribute('aria-expanded', String(active));
+            break;
+        }
+        case 'bothElite':
+            if (data.revenge && league.level < 6 && !play && !data.run?.draft) {
+                data.bothElite = !data.bothElite;
+                const expanded = dialog.querySelector('.offers').classList.contains('expanded');
+                save();
+                render();
+                compareRivals(expanded);
+                dialog.querySelector('[data-act="bothElite"]').focus({ preventScroll: true });
+            }
+            break;
+        case 'compare':
+            compareRivals();
+            break;
+        case 'rival':
+            close();
+            if (route !== Number(k)) cycle(1, 1);
+            $('[data-act=fight]').focus({ preventScroll: true });
+            break;
         case 'cycle':
             cycle(+k, b.dataset.act.endsWith('--1') ? -1 : 1);
             break;
@@ -872,8 +1368,31 @@ document.addEventListener('click', (e) => {
         case 'fight':
             start();
             break;
+        case 'echoes':
+            EchoUI.choose();
+            break;
+        case 'borrow':
+            if (league.toggleReward()) {
+                canvasList = [];
+                draft();
+                dialog.querySelector('[data-act=borrow]')?.focus({ preventScroll: true });
+            }
+            break;
+        case 'donor':
+            league.chooseDonor(+k);
+            render();
+            notice(
+                league.donor.name +
+                    ' · ' +
+                    (league.recording(league.donor) ? 'Borrowed sequence · ' : '') +
+                    Duel.echoTrait(league.donor.parts.Head.element).description
+            );
+            break;
         case 'build':
             build();
+            break;
+        case 'collection':
+            chimeraCollection();
             break;
         case 'mastery':
             mastery();
@@ -896,7 +1415,8 @@ document.addEventListener('click', (e) => {
         case 'revenge':
             if (!data.run) {
                 data.revenge = !data.revenge;
-                route = 0;
+                data.bothElite = false;
+                data.firstRoute = route = 0;
                 save();
             }
             close();
@@ -904,25 +1424,54 @@ document.addEventListener('click', (e) => {
             render();
             break;
         case 'train':
-            Drills.open({
-                complete: (id) => {
-                    if (!data.clearIds.includes(id)) {
-                        data.clearIds.push(id);
-                        league.save();
-                    }
+            Drills.open(
+                {
+                    borrowed: !!league.recording(league.donor),
+                    complete: (id) => {
+                        if (!data.clearIds.includes(id)) {
+                            data.clearIds.push(id);
+                            league.save();
+                        }
+                    },
+                    start: (lesson) => start('train', { lesson }),
+                    close: () => {
+                        close();
+                        render();
+                    },
                 },
-                start: (lesson) => start('train', { lesson }),
-                close: () => {
-                    close();
-                    render();
-                },
-            });
+                k
+            );
             break;
         case 'pause':
             pause();
             break;
         case 'resume':
             resume();
+            break;
+        case 'spar': {
+            const spec = FightTape.spar(data.replay);
+            if (spec)
+                start('spar', {
+                    ...spec,
+                    pair: spec.pair.map((c) => Creature.fromData(c)),
+                    rematch: k === 'run' && !!data.run,
+                });
+            break;
+        }
+        case 'chimera':
+            challengeInfo();
+            break;
+        case 'takeOver':
+            takeOver(k === 'earlier');
+            break;
+        case 'rewind':
+            rewindBout(data.replay, FightTape.rewindPoint(data.replay), k === 'run' && !!data.run);
+            break;
+        case 'titleFilm':
+            loadTape(k === 'current' ? data.titleTape : data.previousTape, true);
+            break;
+        case 'duet':
+            compareTitles();
             break;
         case 'replay':
             loadTape(data.replay, true);
@@ -935,6 +1484,12 @@ document.addEventListener('click', (e) => {
             exitReplay();
             break;
         case 'quit':
+            if (play.type === 'spar') {
+                play = null;
+                paused = false;
+                render();
+                break;
+            }
             modal(
                 'Forfeit bout?',
                 `<p>${play.type === 'pit' ? 'Your stake will be lost.' : play.type === 'train' ? 'End this practice session.' : play.type === 'wild' ? 'This creature will escape.' : 'Lose one life. Losing your last life ends the run.'}</p><div class="actions">${action('resume', 'Resume')}${btn('forfeit', 'Forfeit', 'danger')}</div>`,
@@ -981,7 +1536,7 @@ document.addEventListener('click', (e) => {
         case 'bank':
             modal(
                 'End this run?',
-                `<p>${data.run.wins ? 'Bank ' + coin(data.run.pot) + ' and save any new grafts as a separate fighter.' : 'Leave the circuit and choose a new fighter.'}</p><div class="actions">${btn('close', 'Keep fighting', 'outline')}${action('confirmBank', 'End run')}</div>`
+                `<p>${data.run.wins ? 'Bank ' + coin(data.run.pot) + ' and save any new grafts as a separate fighter.' : 'Leave the circuit and choose a new fighter.'}</p>${nextTell()}<div class="actions">${btn('close', 'Keep fighting', 'outline')}${action('confirmBank', 'End run')}</div>`
             );
             break;
         case 'confirmBank':

@@ -11,6 +11,14 @@
             takeaway: 'A heavy after two jabs starts faster, hits harder and breaks a held guard.',
         },
         {
+            id: 'echo',
+            title: 'Fight alongside yourself',
+            goal: 'Call an Echo and hit the marked rival.',
+            keys: 'J U J',
+            takeaway:
+                'Your last three attacks set the rhythm. Spend 40 meter to replay them once per bout. Match an arm to your donor’s head for a stronger reaction.',
+        },
+        {
             id: 'guard',
             title: 'Stand your ground',
             goal: 'Block a jab, then parry a heavy.',
@@ -72,11 +80,13 @@
         });
     }
 
-    function open(options) {
+    function open(options, initial) {
         callbacks = options;
         // A result screen still has the arena HUD behind it. Restore the
         // circuit first so dismissing this menu always reveals a playable view.
         if (document.body.classList.contains('playing')) callbacks.close();
+        if (initial) return callbacks.start(initial);
+        const keys = (d) => (options.borrowed && d.id === 'echo' ? 'U J' : d.keys);
         panel(
             'Practice',
             '<p>Pick a drill or spar freely. Your lives and credits stay safe.</p>' +
@@ -90,7 +100,22 @@
                                 '</b><br><small>' +
                                 d.goal +
                                 '</small></span><kbd>' +
-                                d.keys +
+                                (typeof Pad !== 'undefined' && Pad.active
+                                    ? keys(d).replace(
+                                          /Space|[ADJKLIU]/g,
+                                          (k) =>
+                                              ({
+                                                  Space: 'A',
+                                                  A: '←',
+                                                  D: '→',
+                                                  J: 'X',
+                                                  K: 'Y',
+                                                  L: 'LB',
+                                                  I: 'B',
+                                                  U: 'RB',
+                                              })[k]
+                                      )
+                                    : keys(d)) +
                                 '</kbd>',
                             'outline setting'
                         )
@@ -112,6 +137,11 @@
         you.x = 480;
         rival.x = 720;
         if (id === 'super') you.meter = 76;
+        if (id === 'echo') {
+            you.meter = 40;
+            you.hp = Math.max(1, you.hp - 35);
+            rival.meter = 60;
+        }
         let stage = 0,
             elapsed = 0,
             timer = 1.65,
@@ -171,6 +201,12 @@
             const hit = e.type === 'hit' || e.type === 'break';
             if (e.type === 'finish') {
                 session.done = true;
+                return;
+            }
+            if (id === 'echo') {
+                if (e.type === 'echoReact') pass(e.name + '! You struck together.');
+                if (e.type === 'echoCast' || e.type === 'echoMark') feedbackTime = 0;
+                if (e.type === 'echoMark') stage = 1;
                 return;
             }
             if (id === 'quake') {
@@ -280,6 +316,20 @@
             // Keep mistakes cheap. The clock still limits a lesson to one bout.
             for (const f of duel.fighters) if (f.hp < f.maxHp * 0.4) f.hp = f.maxHp;
             if (id === 'combo') return;
+            if (id === 'echo') {
+                const { spent, ghost, mark } = duel.echo;
+                if (spent && !ghost && !mark) {
+                    reset(
+                        stage
+                            ? 'Mark faded. Jab as soon as it appears.'
+                            : 'Out of range. Release movement to get close.'
+                    );
+                    stage = 0;
+                    duel.resetEcho();
+                    you.meter = 40;
+                }
+                return;
+            }
             if (id === 'quake') {
                 if (duel.hazard) {
                     if (you.state === 'run') walked = true;
@@ -320,6 +370,15 @@
 
         function hint() {
             if (feedbackTime > 0) return feedback;
+            if (id === 'echo') {
+                const { record, mark, spent } = duel.echo;
+                if (mark) return 'Marked! Hit with Jab (J) now!';
+                if (spent) return 'Wait for your double to mark the rival.';
+                if (!closeEnough()) return 'Release movement to close in.';
+                if (duel.echo.borrowed) return 'Tap Echo (U) to replay the borrowed attacks.';
+                if (record.length) return '2 / 3 · Stop attacking. Tap Echo (U) to replay.';
+                return '1 / 3 · Tap Jab (J) to record a punch.';
+            }
             if (id === 'quake') {
                 if (stage === 1) return 'Open! Release movement and hold Heavy (K) now.';
                 const zone = duel.hazard;
@@ -354,6 +413,10 @@
 
         function result() {
             const next = list[index + 1];
+            const takeaway =
+                id === 'echo' && duel.echo.borrowed
+                    ? 'This rival’s rhythm stays locked, even as you attack. Switch to a roster donor to replay your own moves. Both cost 40 meter once per fight.'
+                    : lesson.takeaway;
             const buttons = [btn('free', 'Free practice', 'outline'), btn('list', 'All drills', 'outline')];
             if (next || !success) buttons.unshift(btn('back', 'Circuit', 'outline'));
             if (success) buttons.push(btn(id, 'Retry', 'outline'));
@@ -365,7 +428,7 @@
                 '<h3 class="gold">' +
                     lesson.title +
                     '</h3><p>' +
-                    (success ? lesson.takeaway : lesson.goal) +
+                    (success ? takeaway : lesson.goal) +
                     '</p>' +
                     '<div class="stats">' +
                     stat('Drills cleared', completed.size + ' / ' + list.length) +

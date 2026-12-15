@@ -156,7 +156,7 @@
         echo.connect(right);
         echo.connect(feedback).connect(echo);
         send.connect(echo);
-        const session = (current = { bus, ctx, echo, feedback, heat: 0 });
+        const session = (current = { bus, ctx, echo, feedback, key, heat: 0 });
 
         function drum(voice, time, level, speed = 1) {
             const source = ctx.createBufferSource(),
@@ -279,5 +279,75 @@
         if (current) current.heat = Math.min(1, Math.max(0, Number(value) || 0));
     }
 
-    window.Score = { start, intensity, stop };
+    // Echo cues share the arena key when the music is on. They use the SFX bus
+    // so players can hear the mark window even with the soundtrack disabled.
+    function echo(engine, event) {
+        if (engine.muted) return;
+        const root = 440 * 2 ** (((current?.key ?? 38) + 36 - 69) / 12);
+        const tone = (freq, endFreq, duration, gain, delay = 0, type = 'sine') =>
+            engine.playTone({ freq, endFreq, duration, gain, delay, type });
+        if (event.type === 'echoWarning') {
+            // Distinct rising cues keep the player's assist audible under
+            // the falling three-note alarm of hostile lanes.
+            if (event.signature === 'Viper') {
+                for (const [i, ratio] of [0.5, 0.75, 1, 1.5, 2].entries()) {
+                    tone(root * ratio, root * ratio * 1.64, 0.145, 0.29, i * 0.126);
+                }
+            } else {
+                tone(root, root * 3, 0.53, 0.29, 0, 'triangle');
+                tone(root * 1.5, root * 4.5, 0.57, 0.22, 0.09);
+            }
+            return;
+        }
+        if (event.signature && (event.type === 'echoStrike' || event.type === 'echoMiss')) {
+            const level = event.type === 'echoStrike' ? 1 : 0.55;
+            if (event.signature === 'Viper') {
+                engine.playNoiseBurst({ duration: 0.37, highpass: 1660, gain: 0.54 * level });
+                for (let i = 0; i < 4; i++) {
+                    tone(155 + 63 * i, 470 + i * 192, 0.153, 0.31 * level, i * 0.043);
+                }
+            } else {
+                for (const delay of [0, 0.087]) {
+                    engine.playNoiseBurst({ duration: 0.14, highpass: 2840, gain: 0.48 * level, delay });
+                    tone(1260, 103, 0.18, 0.33 * level, delay, 'triangle');
+                }
+            }
+        }
+        switch (event.type) {
+            case 'echoCast':
+                engine.playNoiseBurst({ duration: 0.22, highpass: 2000, gain: 0.24 });
+                tone(root * 0.36, root * 2, 0.26, 0.56, 0, 'triangle');
+                for (const [i, step] of [1, 1.5, 2, 3].entries()) {
+                    tone(root * step, root * step * 1.02, 0.31, 0.39 - i * 0.055, i * 0.047);
+                }
+                break;
+            case 'echoStrike':
+                tone(event.move === 'heavy' ? 248 : 363, 54, 0.145, 0.68, 0, 'triangle');
+                engine.playNoiseBurst({ duration: 0.079, highpass: 905, gain: 0.29 });
+                break;
+            case 'echoMark':
+                for (let i = 0; i < 3; i++) tone(root * 4, root * 3, 0.175, 0.37 / (i + 1), 0.1 * i);
+                break;
+            case 'echoMiss':
+                tone(root, root / 2, 0.15, 0.27, 0, 'triangle');
+                break;
+            case 'echoReact': {
+                const phrase = {
+                    Normal: [1, 1.5, 2.5, 3],
+                    Toxic: [2, 1.875, 1.5, 1],
+                    Volcanic: [1, 0.75, 0.5, 0.25],
+                    Cybernetic: [3, 1.5, 3, 4],
+                }[event.element];
+                if (!phrase) return;
+                for (const [i, step] of phrase.entries()) {
+                    const note = root * step;
+                    tone(note * 1.013, note, 0.39, 0.32, i * 0.064, 'triangle');
+                    tone(note, note, 0.32, 0.14, i * 0.064 + 0.117);
+                }
+                break;
+            }
+        }
+    }
+
+    window.Score = { start, intensity, stop, echo };
 })();

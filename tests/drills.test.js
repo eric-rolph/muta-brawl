@@ -13,6 +13,7 @@ function practice(id, element, controls, fps = 60, limit = 12, drills = Drills) 
     const events = [];
     const duel = new Duel(player, rival, {
         training: true,
+        echo: id === 'echo' ? element : undefined,
         rng,
         onEvent(e) {
             events.push(e);
@@ -33,6 +34,10 @@ function practice(id, element, controls, fps = 60, limit = 12, drills = Drills) 
 }
 
 const exercises = {
+    echo: (you, rival, incoming, events, { echo }) => ({
+        jab: !echo.record.length || !!echo.mark,
+        echo: echo.ready,
+    }),
     combo: (you) => (you.chain === 2 ? { heavy: true } : { jab: true }),
     guard: (you, opponent, incoming, events) => ({
         guard: incoming || !events.some((e) => e.type === 'block'),
@@ -63,6 +68,21 @@ describe('Practice drills', () => {
         });
     }
 
+    it('only awards Echo for a confirmed reaction and resets a missed mark', () => {
+        const { session, events } = practice(
+            'echo',
+            'Cybernetic',
+            (you, foe, incoming, events, { echo }) => ({
+                jab:
+                    !echo.record.length ||
+                    (echo.mark > 0 && events.filter((e) => e.type === 'echoCast').length === 2),
+                echo: echo.ready,
+            })
+        );
+        assert.equal(events.filter((e) => e.type === 'echoCast').length, 2);
+        assert.equal(events.filter((e) => e.type === 'echoReact').length, 1);
+        assert.ok(session.success);
+    });
     it('does not award parry for holding Guard through a heavy', () => {
         const { session, events } = practice('guard', 'Normal', () => ({ guard: true }));
         assert.ok(events.some((e) => e.type === 'block'));

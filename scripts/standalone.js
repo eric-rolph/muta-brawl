@@ -34,12 +34,16 @@ const sheet = read('main.css').replace(
 const licenses = ['barlow', 'anton'].map((font) => read('assets/fonts/' + font + '-LICENSE.txt')).join('\n');
 const html = read('index.html')
     .replace(/<!-- Retain the site's analytics[\s\S]*?<\/script>/, '')
+    .replace(
+        /<link rel="stylesheet" href="theater.css"\s*\/?>/,
+        () => '<style>\n' + read('theater.css') + '\n</style>'
+    )
     .replaceAll('assets/mark.svg', uri('assets/mark.svg'))
     .replace(
         /<link rel="stylesheet" href="main.css"\s*\/?>/,
         () => '<style>\n' + sheet + '\n</style>\n<!--\n' + licenses + '\n-->'
     )
     .replace(/<script src="([^"]+)"><\/script>/g, (_, name) => script(name));
-if (html.includes('<script src=') || html.includes('href="main.css"')) throw Error('Unresolved assets');
+if (html.includes('<script src=') || html.includes('<link rel="stylesheet"')) throw Error('Unresolved assets');
 fs.writeFileSync(output, html);
 console.log('Wrote ' + output + ' (' + Math.round(Buffer.byteLength(html) / 1024) + ' KiB)');

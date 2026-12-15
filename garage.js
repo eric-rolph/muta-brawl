@@ -10,6 +10,19 @@ function lab() {
     focused = Math.min(focused, wallet.roster.length - 1);
     const c = wallet.roster[focused];
     const selected = c === league.entrant;
+    const grafts = PART_TYPES.filter((slot) => c.parts[slot].graft).map(
+        (slot) => partName(slot) + ' from ' + esc(c.parts[slot].graft.name)
+    );
+    // A newly banked fighter sits at the end of a scrolling roster.
+    queueMicrotask(() => {
+        const active = $('.roster .chosen');
+        if (!active) return;
+        const roster = active.parentElement;
+        const row = active.getBoundingClientRect();
+        const box = roster.getBoundingClientRect();
+        if (row.right > box.right) roster.scrollLeft += row.right - box.right + 8;
+        if (row.bottom > box.bottom) roster.scrollTop += row.bottom - box.bottom + 8;
+    });
     return `<section class="page"><div class="page-head"><h2>Gene Lab</h2>${action('splice', 'Splice genes', 'title="Breed two fighters"' + (wallet.roster.length < 2 ? ' disabled' : ''))}</div>
     <div class="lab-grid">
         <div class="roster">${wallet.roster.map((f, i) => btn('focus-' + i, portrait(f, 68) + `<div><b>${esc(f.name)}</b><small>Gen ${f.generation} · ${f.wins}W ${f.losses}L</small></div>` + (league.entrant === f ? icon('check') : ''), i === focused ? 'chosen' : '')).join('')}</div>
@@ -18,6 +31,7 @@ function lab() {
         <p>${esc(c.getLineageSummary())}</p>
         ${attributes(c)}
         <div class="line">${btn('equip', selected ? 'Back to circuit' : data.run ? 'Run in progress' : 'Select fighter', 'outline', !selected && data.run ? 'disabled' : '')}${btn('lineage', 'Lineage', 'link')}${btn('mastery', 'Fusions', 'link')}</div></div></div>
+        ${grafts.length ? '<p class="traits-help">' + grafts.join(' · ') + '</p>' : ''}
         ${traits(c)}
         ${!selected && wallet.roster.length > 2 ? btn('release', 'Release fighter', 'danger') : ''}
         </div>
@@ -27,11 +41,45 @@ function lineage() {
     const c = wallet.roster[focused];
     const family = (list) =>
         list.map((f) => esc(f.name) + ' (Gen ' + f.generation + ')').join(', ') || 'None recorded';
+    const source = c.origin === 'grafted' && wallet.roster.find((f) => f.id === c.parents[0]?.id);
+    const record = (f) => f.wins + 'W ' + f.losses + 'L';
+    const grafts = PART_TYPES.filter((slot) => c.parts[slot].graft);
+    const swaps = (title, inherited) => {
+        const rows = grafts
+            .filter((slot) => c.parts[slot].graft.generation < c.generation === inherited)
+            .map((slot) => {
+                const { element, graft } = c.parts[slot];
+                const oldTrait = Duel.trait(slot, graft.from).name;
+                const newTrait = Duel.trait(slot, element).name;
+                return `<div class="trait">
+                    <span class="${element}">${partName(slot)}</span>
+                    <b>${esc(graft.name)}</b>
+                    <span>${oldTrait} → <strong class="${element}">${newTrait}</strong></span>
+                </div>`;
+            })
+            .join('');
+        return rows ? '<h3>' + title + '</h3>' + rows : '';
+    };
+    const mutations = c.mutations
+        .filter((m) => !c.parts[m.part].graft || m.factor !== 1)
+        .map((m) => partName(m.part) + ' ' + m.factor + '×')
+        .join(', ');
     modal(
         'Lineage',
-        `<h3>${esc(c.name)} · Gen ${c.generation}</h3><p>Origin · ${esc(c.origin)}</p>
-        <p>Parents · ${family(c.parents)}</p><p>Earlier generations · ${family(c.ancestry)}</p>
-        <p>Mutations & grafts · ${c.mutations.map((m) => partName(m.part) + ' ' + (m.factor === 1 ? 'graft' : m.factor + '×')).join(', ') || 'None'}</p>`
+        `<div class="center"><h3>${esc(c.name)}</h3><p>${esc(c.getLineageSummary())}</p></div>
+        <div class="specimen">
+            ${source ? portrait(source, 128) + icon('more') : ''}
+            ${portrait(c, 128, !source)}
+        </div>
+        <div class="stats">
+        ${c.extraction ? stat('Run at extraction' + (c.extraction.tier ? ' · ' + c.extraction.tier : ''), record(c.extraction)) : ''}
+        ${stat('Own record', record(c))}</div>
+        ${swaps('Grafts by donor', false)}
+        ${swaps('Inherited grafts by donor', true)}
+        ${mutations ? '<p>Mutations &amp; grafts · ' + mutations + '</p>' : ''}
+        ${c.parents.length ? '<p>' + (c.origin === 'grafted' ? 'Source' : 'Parents') + ' · ' + family(c.parents) + '</p>' : ''}
+        ${c.ancestry.length ? '<p>Earlier generations · ' + family(c.ancestry) + '</p>' : ''}`,
+        grafts.length ? 'wide' : ''
     );
 }
 function child() {
