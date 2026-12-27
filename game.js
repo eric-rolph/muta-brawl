@@ -848,11 +848,13 @@ function impact(e) {
     } else if (e.type === 'parry') {
         for (const freq of [1120, 1690, 2230])
             audio.playTone({ freq, type: 'sine', duration: 0.35, gain: 0.45 });
-    } else if (e.type === 'block' || e.type === 'dodge' || e.type === 'whiff')
+    } else if (e.type === 'block' || e.type === 'dodge' || e.type === 'whiff') {
+        audio.detail?.(e.type === 'block' ? 'block' : 'miss');
         audio.playNoiseBurst({ gain: 0.4, highpass: e.type === 'block' ? 2000 : 400, duration: 0.16 });
-    else if (e.type === 'ready') audio.playCoin();
+    } else if (e.type === 'ready') audio.playCoin();
     else if (e.type === 'phase') audio.playAdrenaline();
     else if (e.type === 'finish') {
+        audio.detail?.('recover');
         window.Score?.stop();
         audio.playTone({ freq: 100, endFreq: 27, duration: 0.65, gain: 1.4, type: 'triangle' });
         settle();
