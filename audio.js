@@ -31,6 +31,7 @@ class SoundEngine {
 
     setMuted(muted) {
         this.muted = Boolean(muted);
+        if (this.muted) this.foley?.stop();
         this._updateMasterGain();
         return this.muted;
     }
@@ -65,6 +66,9 @@ class SoundEngine {
                 this.masterGain = this.ctx.createGain();
                 this._updateMasterGain();
                 this.masterGain.connect(this.ctx.destination);
+                if (typeof window !== 'undefined' && window.RingFoley) {
+                    this.foley = new window.RingFoley(this.ctx, this.masterGain);
+                }
             } catch (_err) {
                 this.masterGain = null;
             }
@@ -214,7 +218,14 @@ class SoundEngine {
 
     // A ringside bell has several inharmonic modes. The slight beating
     // between the first two partials is audible through the backing track.
+    detail(cue) {
+        if (!this.muted && this.ensureContext()) {
+            this.foley?.play(cue, this.masterVolume / 0.132);
+        }
+    }
+
     bell() {
+        this.detail('bell');
         let played = false;
         for (const [freq, gain, duration] of [
             [764, .42, 1.46], [771, .21, 1.14], [1577, .22, .83],
@@ -227,12 +238,14 @@ class SoundEngine {
     }
 
     turnPage() {
+        this.detail('page');
         this.playTone({ freq: 218, endFreq: 63, type: 'triangle', duration: .106, gain: .56 });
         this.playTone({ freq: 1200, endFreq: 335, type: 'triangle', duration: .045, delay: .029, gain: .22 });
     }
 
     // Coin / wager / heal confirmation
     playCoin() {
+        this.detail('coin');
         const a = this.playTone({ freq: 880, endFreq: 920, type: 'sine', duration: 0.07, delay: 0, gain: 0.6 });
         const b = this.playTone({ freq: 1318.5, endFreq: 1360, type: 'triangle', duration: 0.11, delay: 0.055, gain: 0.65 });
         return a || b;
@@ -266,6 +279,7 @@ class SoundEngine {
 
     // Arena hit / crit impact
     playHit(isCrit = false) {
+        this.detail(isCrit ? 'heavy' : 'jab');
         if (isCrit) {
             const sub = this.playTone({ freq: 145, endFreq: 39, type: 'sine', duration: .32, gain: 1.24 });
             this.playTone({ freq: 292, endFreq: 72, type: 'triangle', duration: .163, gain: .66 });

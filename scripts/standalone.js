@@ -4,13 +4,18 @@ const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const output = process.argv[2] || 'Muta-Brawl.html';
 const read = (name) => fs.readFileSync(path.join(root, name), 'utf8');
-const mime = { '.png': 'image/png', '.woff2': 'font/woff2', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
+const mime = { '.mp3': 'audio/mpeg', '.png': 'image/png', '.woff2': 'font/woff2', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 function uri(name) {
     const bytes = fs.readFileSync(path.join(root, name));
     return 'data:' + mime[path.extname(name)] + ';base64,' + bytes.toString('base64');
 }
 function script(name) {
     let source = read(name);
+    if (name === 'foley.js') {
+        const bank = source.match(/'(assets\/foley-[a-f0-9]+\.mp3)'/);
+        if (!bank) throw Error('Missing ring effects');
+        source = source.replace(bank[0], () => JSON.stringify(uri(bank[1])));
+    }
     if (name === 'beasts.js') {
         const folder = 'assets/beasts/';
         const sprites = Object.fromEntries(
