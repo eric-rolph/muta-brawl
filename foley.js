@@ -9,7 +9,7 @@ const cuts = {
   "bell": [0.136,0.64,[[3.056958,0.833063]]],
   "page": [0.105,0.105,[[3.960021,0.151521],[4.181542,0.28],[4.531542,0.227937]]],
   "coin": [0.112,0.09,[[4.829479,0.236437],[5.135917,0.32]]],
-  "recover": [0.18,0.22,[[5.525917,0.47],[6.065917,0.47],[6.605917,0.47]]]
+  "recover": [0.105,0.22,[[5.525917,0.47],[6.065917,0.47],[6.605917,0.47]]]
 }
 
 class Foley {
@@ -60,7 +60,14 @@ class Foley {
       src.buffer = this.buffer
       src.playbackRate.value = Math.max(0.72, Math.min(1.35, rate))
       gain = ctx.createGain()
-      gain.gain.value = level * Math.min(amount, 1.5)
+      const amplitude = level * Math.min(amount, 1.5)
+      gain.gain.value = amplitude
+      if (id === 'block') {
+        // A second, softer compression inside the guard contact.
+        gain.gain.setValueAtTime(amplitude, now)
+        gain.gain.linearRampToValueAtTime(amplitude * 0.25, now + 0.026)
+        gain.gain.linearRampToValueAtTime(amplitude * 1.12, now + 0.042)
+      }
       src.connect(gain)
       if (pan && ctx.createStereoPanner) {
         position = ctx.createStereoPanner()
