@@ -282,10 +282,10 @@ class SoundEngine {
         this.detail(isCrit ? 'heavy' : 'jab');
         if (isCrit) {
             const sub = this.playTone({ freq: 145, endFreq: 39, type: 'sine', duration: .32, gain: 1.24 });
-            this.playTone({ freq: 292, endFreq: 72, type: 'triangle', duration: .163, gain: .66 });
+            this.playTone({ freq: 316, endFreq: 104, type: 'triangle', duration: .185, gain: .78 });
             this.playTone({ freq: 88, endFreq: 54, delay: .055, duration: .19, gain: .53 });
             const crunch = this.playTone({ freq: 1040, endFreq: 215, type: 'sawtooth', duration: .076, delay: .007, gain: .4 });
-            const noise = this.playNoiseBurst({ duration: 0.11, gain: 0.75, highpass: 900 });
+            const noise = this.playNoiseBurst({ duration: 0.092, gain: 0.61, highpass: 900 });
             return sub || crunch || noise;
         }
         // Keep the jab above the 51 Hz kick. A short, higher scrape follows
