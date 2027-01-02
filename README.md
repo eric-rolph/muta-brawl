@@ -4,6 +4,10 @@ A single-player arcade fighter and monster breeding game. Pick a fighter, climb 
 
 **[Play in your browser](https://muta-brawl.pages.dev)** · [How to play](HOW-TO-PLAY.md)
 
+| Rooftop bout | Matchup poster |
+| --- | --- |
+| [![Knuckles and Cinder trading hits in the Laundry Heights arena](docs/arena.jpg)](https://muta-brawl.pages.dev) | [![Muta-Brawl matchup poster for Knuckles versus Cinder](docs/poster.jpg)](https://muta-brawl.pages.dev) |
+
 There is no account to make and nothing to install. Play with the onscreen buttons, a keyboard or a gamepad.
 
 ## Your first run
